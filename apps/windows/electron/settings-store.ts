@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
@@ -11,10 +12,17 @@ export interface RecallAppSettings {
   ollamaModel: string;
   apiKey: string;
   apiModel: string;
+  clipboardEnabled: boolean;
+  clipboardCaptureImages: boolean;
+  clipboardPaused: boolean;
+  mcpEnabled: boolean;
+  mcpPort: number;
+  mcpAuth: boolean;
+  mcpToken: string;
 }
 
 const DEFAULTS: RecallAppSettings = {
-  launchAtLogin: false,
+  launchAtLogin: true,
   quickSearchShortcut: 'Control+Space',
   alternateShortcut: 'Control+Shift+Space',
   aiProvider: 'ollama',
@@ -22,6 +30,13 @@ const DEFAULTS: RecallAppSettings = {
   ollamaModel: 'llama3.2',
   apiKey: '',
   apiModel: 'gpt-4o-mini',
+  clipboardEnabled: true,
+  clipboardCaptureImages: true,
+  clipboardPaused: false,
+  mcpEnabled: false,
+  mcpPort: 8790,
+  mcpAuth: true,
+  mcpToken: '',
 };
 
 function settingsPath(): string {
@@ -32,14 +47,24 @@ export function loadSettings(): RecallAppSettings {
   try {
     const raw = fs.readFileSync(settingsPath(), 'utf8');
     const parsed = JSON.parse(raw) as Partial<RecallAppSettings>;
-    return { ...DEFAULTS, ...parsed };
+    const merged = { ...DEFAULTS, ...parsed };
+    if (!merged.mcpToken) {
+      merged.mcpToken = crypto.randomBytes(24).toString('base64url');
+    }
+    return merged;
   } catch {
-    return { ...DEFAULTS };
+    return {
+      ...DEFAULTS,
+      mcpToken: crypto.randomBytes(24).toString('base64url'),
+    };
   }
 }
 
 export function saveSettings(partial: Partial<RecallAppSettings>): RecallAppSettings {
   const next = { ...loadSettings(), ...partial };
+  if (!next.mcpToken) {
+    next.mcpToken = crypto.randomBytes(24).toString('base64url');
+  }
   fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
   fs.writeFileSync(settingsPath(), JSON.stringify(next, null, 2), 'utf8');
   return next;

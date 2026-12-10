@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.api.v1.router import v1_router
 from backend.app.api.v1.endpoints.health import router as health_router
-from backend.app.api.v1.endpoints import files, indexing, search, stats
+from backend.app.api.v1.endpoints import ai, clipboard, events, files, indexing, search, stats
 from backend.app.database.connection import init_db
 
 logging.basicConfig(
@@ -93,14 +93,35 @@ async def lifespan(app: FastAPI):
     try:
         indexer.start()
         # First-launch: auto-seed all major user folders (like macOS Spotlight)
-        _seed_default_roots(indexer)
-        # Resume scanning all configured roots
-        indexer.start_scan(full=False)
+        if not indexer.list_roots():
+            _seed_default_roots(indexer)
+            indexer.start_scan(full=False)
         logger.info("Local indexer started.")
     except Exception:
         logger.exception("Failed to start local indexer")
 
+    try:
+        from backend.app.services.smart_search.apps_provider import warm_apps_cache
+
+        warm_apps_cache()
+    except Exception:
+        logger.debug("App cache warmup skipped", exc_info=True)
+
+    try:
+        from backend.app.services.mcp_server import mcp_manager
+
+        mcp_manager.reload_from_settings()
+    except Exception:
+        logger.debug("MCP server startup skipped", exc_info=True)
+
     yield
+
+    try:
+        from backend.app.services.mcp_server import mcp_manager
+
+        mcp_manager.stop()
+    except Exception:
+        pass
 
     try:
         indexer.stop()
@@ -143,3 +164,6 @@ app.include_router(files.router)            # /files (alias)
 app.include_router(search.router)           # /search (alias)
 app.include_router(stats.router)            # /stats (alias)
 app.include_router(indexing.router)         # /indexing (alias)
+app.include_router(events.router)           # /events (alias)
+app.include_router(clipboard.router)        # /clipboard (alias)
+app.include_router(ai.router)               # /ai (alias)

@@ -96,10 +96,10 @@ function AllFiles() {
         )}
 
         {!loading && !error && files && files.items.length > 0 && (
-          <div className="liquid-card rounded-2xl overflow-hidden border border-white/80 shadow-md shadow-violet-950/5">
+          <div className="liquid-card rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-white/60 bg-white/40">
+                <tr className="border-b border-slate-200 bg-slate-50">
                   <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     Name
                   </th>
@@ -117,7 +117,7 @@ function AllFiles() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/40">
+              <tbody className="divide-y divide-slate-100">
                 {files.items.map((file: FileRecord) => (
                   <tr
                     key={file.id}

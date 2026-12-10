@@ -8,6 +8,9 @@ import Images from '@/pages/Images';
 import PDFs from '@/pages/PDFs';
 import Notes from '@/pages/Notes';
 import Settings from '@/pages/Settings';
+import Clipboard from '@/pages/Clipboard';
+import AIChat from '@/pages/AIChat';
+import WebSearch from '@/pages/WebSearch';
 import QuickSearch from '@/components/QuickSearch/QuickSearch';
 
 function AppRoutes() {
@@ -29,6 +32,9 @@ function AppRoutes() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/search" element={<Search />} />
+        <Route path="/clipboard" element={<Clipboard />} />
+        <Route path="/ai" element={<AIChat />} />
+        <Route path="/web" element={<WebSearch />} />
         <Route path="/files" element={<AllFiles />} />
         <Route path="/images" element={<Images />} />
         <Route path="/pdfs" element={<PDFs />} />

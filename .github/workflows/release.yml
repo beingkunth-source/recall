@@ -1,0 +1,70 @@
+name: Build Recall installers
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y python3-venv libpython3.10 tesseract-ocr imagemagick rpm fakeroot
+      - run: bash scripts/build_linux.sh
+      - name: Exercise installed packages offline
+        shell: bash
+        run: |
+          sudo apt-get install -y xvfb xauth x11-utils jq libgtk-3-0 libnss3 libasound2
+          deb=(apps/windows/release/*.deb)
+          image=(apps/windows/release/*.AppImage)
+          deb_home=$(mktemp -d "$HOME/recall-deb.XXXXXX")
+          image_home=$(mktemp -d "$HOME/recall-image.XXXXXX")
+          offline_test() {
+            local profile=$1
+            shift
+            sudo unshare --net bash -ec '
+              ip link set lo up
+              exec runuser -u "$1" -- env HOME="$2" APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a bash scripts/test_linux_package.sh "${@:3}"
+            ' _ "$(id -un)" "$profile" "$@"
+          }
+          sudo apt-get install -y "./${deb[0]}"
+          offline_test "$deb_home" /opt/Recall/recall
+          sudo dpkg -i "${deb[0]}"
+          offline_test "$deb_home" --existing /opt/Recall/recall
+          sudo dpkg -r "$(dpkg-deb -f "${deb[0]}" Package)"
+          test ! -e /opt/Recall/recall
+          test -s "$deb_home/.local/share/Recall/recall.db"
+          sha256sum -c "$deb_home/recall-original.sha256"
+          chmod +x "${image[0]}"
+          offline_test "$image_home" "./${image[0]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Recall-Linux-x64
+          path: |
+            apps/windows/release/*.deb
+            apps/windows/release/*.AppImage
+          if-no-files-found: error
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - shell: pwsh
+        run: |
+          choco install tesseract -y
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m venv .venv
+          ./scripts/build_windows.ps1 -Embedded
+      - shell: pwsh
+        run: ./scripts/test_windows_installer.ps1 -Installer (Get-Item apps/windows/release/Recall-Setup-*-x64.exe).FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Recall-Windows-x64
+          path: apps/windows/release/Recall-Setup-*-x64.exe
+          if-no-files-found: error

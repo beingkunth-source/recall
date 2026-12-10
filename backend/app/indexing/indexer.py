@@ -456,6 +456,15 @@ class LocalIndexer:
         finally:
             db.close()
 
+    def _matching_root(self, lower_path: str) -> str | None:
+        """Return the enabled root this path belongs to (longest match), if any."""
+        best = None
+        for rr in (_norm(r).lower() for r in self.stats.roots):
+            if lower_path == rr or lower_path.startswith(rr.rstrip("\\/") + os.sep):
+                if best is None or len(rr) > len(best):
+                    best = rr
+        return best
+
     def _is_excluded(self, path: str) -> bool:
         norm = _norm(path)
         lower = norm.lower()
@@ -469,38 +478,28 @@ class LocalIndexer:
         ):
             return True
 
-        # Never exclude an explicitly selected root folder itself.
-        root_lowers = [_norm(r).lower() for r in self.stats.roots]
-        if lower in root_lowers:
+        root = self._matching_root(lower)
+        if root is not None:
+            # Path is inside a user-selected root: only apply name exclusions
+            # to segments *below* that root (so AppData\...\Start Menu works).
+            if lower == root:
+                return False
+            rel = lower[len(root.rstrip("\\/")) :].lstrip("\\/")
+            for part in Path(rel).parts:
+                name = part.lower().strip("\\/")
+                if name in self._exclusion_names:
+                    return True
             return False
 
+        # Outside any root — apply global prefix + name exclusions
         for prefix in self._exclusion_prefixes:
             pref = os.path.normcase(prefix).lower().rstrip("\\/")
             if lower == pref or lower.startswith(pref + os.sep):
-                # Still allow if this path lives under a user-selected root
-                # that is more specific than the exclusion (e.g. Documents).
-                under_allowed_root = any(
-                    lower == rr or lower.startswith(rr.rstrip("\\/") + os.sep)
-                    for rr in root_lowers
-                )
-                if under_allowed_root and not any(
-                    rr == pref or rr.startswith(pref + os.sep) for rr in root_lowers
-                ):
-                    # User root is outside this excluded prefix — keep checking names
-                    pass
-                elif under_allowed_root:
-                    # User selected something inside an excluded prefix (unusual); allow
-                    break
-                else:
-                    return True
+                return True
 
-        parts = Path(norm).parts
-        for part in parts:
+        for part in Path(norm).parts:
             name = part.lower().strip("\\/")
             if len(part) == 2 and part.endswith(":"):
-                continue
-            # Don't exclude Start Menu programs directory even though it lives under AppData / ProgramData
-            if "start menu" in lower and name in {"appdata", "programdata"}:
                 continue
             if name in self._exclusion_names:
                 return True
@@ -562,12 +561,8 @@ class LocalIndexer:
                 except OSError:
                     continue
                 existing = db.query(File).filter(File.local_path == _norm(path)).first()
-                fingerprint = self._fingerprint(path, st.st_mtime, st.st_size)
                 if existing and not full:
-                    if (
-                        existing.content_fingerprint == fingerprint
-                        and existing.indexing_status == "completed"
-                    ):
+                    if existing.indexing_status == "completed":
                         continue
                     existing.file_size = st.st_size
                     existing.mtime = st.st_mtime
@@ -618,19 +613,23 @@ class LocalIndexer:
         logger.info("Scanned %s: discovered=%d queued=%d", root_path, discovered, queued)
 
     def _reconcile_deletions(self, db: Session, roots: list[IndexRoot]) -> None:
-        root_paths = [_norm(r.path) for r in roots]
+        root_paths = [os.path.normcase(_norm(r.path)) for r in roots if os.path.isdir(r.path)]
         files = db.query(File).filter(File.index_source == "auto").all()
         for f in files:
             under = any(
-                f.local_path.lower().startswith(rp.lower().rstrip("\\/") + os.sep)
-                or f.local_path.lower() == rp.lower()
+                os.path.normcase(f.local_path).startswith(rp.rstrip("\\/") + os.sep)
+                or os.path.normcase(f.local_path) == rp
                 for rp in root_paths
             )
             if not under:
                 continue
-            if not os.path.exists(f.local_path):
+            try:
+                os.stat(f.local_path)
+            except FileNotFoundError:
                 fts_delete(db, f.id)
                 db.delete(f)
+            except OSError:
+                continue
         db.commit()
 
     def _classify(self, path: str) -> tuple[str, str]:
@@ -679,8 +678,12 @@ class LocalIndexer:
 
     def _index_one(self, path: str) -> None:
         path = _norm(path)
-        if not os.path.isfile(path):
+        try:
+            st = os.stat(path)
+        except FileNotFoundError:
             self.remove_path(path)
+            return
+        except OSError:
             return
         if self._is_excluded(path):
             return
@@ -688,7 +691,6 @@ class LocalIndexer:
         db = SessionLocal()
         try:
             ensure_fts(db)
-            st = os.stat(path)
             fingerprint = self._fingerprint(path, st.st_mtime, st.st_size)
             name = os.path.basename(path)
             file_type, extractor = self._classify(path)
@@ -728,7 +730,6 @@ class LocalIndexer:
                 ):
                     return
                 rec.indexing_status = "processing"
-                rec.filename = name
                 rec.file_type = file_type
                 rec.file_size = st.st_size
                 rec.mtime = st.st_mtime
@@ -760,7 +761,7 @@ class LocalIndexer:
             fts_upsert(
                 db,
                 file_id=rec.id,
-                filename=name,
+                filename=rec.filename,
                 local_path=path,
                 file_type=file_type,
                 content=fts_body,

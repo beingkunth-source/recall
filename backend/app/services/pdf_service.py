@@ -16,8 +16,8 @@ _extractor = PDFExtractor()
 
 def process_pdf(db: Session, file_id: str) -> None:
     """
-    Extract text from every page of the PDF associated with *file_id*
-    and persist each page as an ExtractedContent record.
+    Extract text from the first page of the PDF associated with *file_id*
+    and persist it as an ExtractedContent record.
 
     Updates the file's indexing_status to 'completed' or 'failed'.
     """
@@ -26,19 +26,16 @@ def process_pdf(db: Session, file_id: str) -> None:
         logger.error("process_pdf: file not found (id=%s)", file_id)
         return
 
-    result = _extractor.extract_text(db_file.local_path)
+    result = _extractor.extract_page(db_file.local_path, 1)
 
     if result["success"]:
-        for page in result["pages"]:
-            content = ExtractedContent(
-                file_id=file_id,
-                content_text=page["text"],
-                content_type="pdf_text",
-                page_number=page["page_number"],
-                confidence=None,
-            )
-            db.add(content)
-
+        db.add(ExtractedContent(
+            file_id=file_id,
+            content_text=result["text"],
+            content_type="pdf_text",
+            page_number=1,
+            confidence=None,
+        ))
         db_file.indexing_status = "completed"
     else:
         logger.warning(

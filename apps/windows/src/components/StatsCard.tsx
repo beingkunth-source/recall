@@ -22,8 +22,8 @@ function StatsCard({ icon, label, value, color, onClick }: StatsCardProps) {
   return (
     <div
       onClick={onClick}
-      className={`flex items-center justify-between p-4 rounded-2xl bg-white/75 backdrop-blur-md border border-white/85 shadow-sm transition-all duration-200 ${
-        onClick ? 'cursor-pointer hover:bg-white/90 hover:scale-[1.01] hover:shadow-md' : ''
+      className={`flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-200/90 shadow-sm transition-all duration-200 ${
+        onClick ? 'cursor-pointer hover:border-slate-300 hover:shadow-md' : ''
       }`}
     >
       <div className="flex items-center gap-3.5">

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.indexing.fts import fts_search
 from backend.app.models.file import ExtractedContent, File
+from backend.app.services.smart_search.filters import matches_filters, parse_search_filters
 
 logger = logging.getLogger(__name__)
 
@@ -124,18 +125,77 @@ def quick_search(
     Prefers SQLite FTS5 when available, then falls back to LIKE ranking.
     Returns (hits, total_unique_files_considered).
     """
-    query = (q or "").strip()
+    raw_query = (q or "").strip()
+    if not raw_query:
+        return [], 0
+
+    filters = parse_search_filters(raw_query)
+    query = filters.text
+    limit = max(1, min(limit, 25))
+
+    # Filter-only query (e.g. "ext:pdf modified:today", "size:>1MB", "*.pptx")
+    if not query and filters.is_active():
+        q_files = db.query(File).order_by(File.updated_at.desc())
+        if file_type:
+            q_files = q_files.filter(File.file_type == file_type)
+        candidates = q_files.limit(500).all()
+        hits_only: list[RankedHit] = []
+        for f in candidates:
+            if not matches_filters(f.filename, f.file_size, f.updated_at, filters):
+                continue
+            ec = (
+                db.query(ExtractedContent)
+                .filter(ExtractedContent.file_id == f.id)
+                .order_by(ExtractedContent.extracted_at.desc())
+                .first()
+            )
+            snip = (ec.content_text[:200].replace("\n", " ").strip() if ec and ec.content_text else f.filename)
+            hits_only.append(
+                RankedHit(
+                    file_id=f.id,
+                    filename=f.filename,
+                    file_type=f.file_type,
+                    content_snippet=snip,
+                    content_type=ec.content_type if ec else "filename",
+                    page_number=ec.page_number if ec else None,
+                    confidence=ec.confidence if ec else None,
+                    local_path=f.local_path,
+                    score=80.0,
+                    updated_at=f.updated_at.isoformat() if f.updated_at else None,
+                )
+            )
+            if len(hits_only) >= limit:
+                break
+        return hits_only, len(hits_only)
+
     if not query:
         return [], 0
 
-    limit = max(1, min(limit, 25))
-
     # Fast path: local FTS5 index (auto-indexed local storage + manuals)
     try:
-        fts_rows = fts_search(db, query, limit=limit, file_type=file_type)
+        fts_limit = limit * 4 if filters.is_active() else limit
+        fts_rows = fts_search(db, query, limit=fts_limit, file_type=file_type)
         if fts_rows:
+            file_ids = [row["file_id"] for row in fts_rows]
+            meta_map = (
+                {
+                    f.id: f
+                    for f in db.query(File).filter(File.id.in_(file_ids)).all()
+                }
+                if filters.is_active()
+                else {}
+            )
             hits: list[RankedHit] = []
             for row in fts_rows:
+                if filters.is_active():
+                    f_obj = meta_map.get(row["file_id"])
+                    if not matches_filters(
+                        row.get("filename") or "",
+                        f_obj.file_size if f_obj else None,
+                        f_obj.updated_at if f_obj else None,
+                        filters,
+                    ):
+                        continue
                 snip = (row.get("snip") or "").replace("«", "").replace("»", "")
                 content = row.get("content") or ""
                 if not snip and content:
@@ -157,7 +217,10 @@ def quick_search(
                         score=score,
                     )
                 )
-            return hits, len(hits)
+                if len(hits) >= limit:
+                    break
+            if hits or not filters.is_active():
+                return hits, len(hits)
     except Exception:
         logger.debug("FTS unavailable; using LIKE search", exc_info=True)
 
@@ -183,6 +246,8 @@ def quick_search(
     best: dict[str, RankedHit] = {}
 
     for f in filename_rows:
+        if not matches_filters(f.filename, f.file_size, f.updated_at, filters):
+            continue
         score = _score_filename(f.filename, query)
         if score <= 0:
             continue
@@ -223,6 +288,8 @@ def quick_search(
             best[f.id] = hit
 
     for ec, f in content_rows:
+        if not matches_filters(f.filename, f.file_size, f.updated_at, filters):
+            continue
         score = _score_content(ec.content_text or "", query, ec.confidence)
         score += _score_filename(f.filename, query) * 0.35
         if score <= 0:

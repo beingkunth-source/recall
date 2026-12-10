@@ -18,6 +18,9 @@ contextBridge.exposeInMainWorld('recall', {
     chrome: process.versions.chrome,
   },
   api: {
+    request: (endpoint: string, method: string, body?: string, timeoutMs?: number) =>
+      ipcRenderer.invoke('api:request', endpoint, method, body, timeoutMs),
+    getBaseUrl: (): Promise<string> => ipcRenderer.invoke('api:getBaseUrl'),
     getHealth: (): Promise<unknown> => ipcRenderer.invoke('api:getHealth'),
     getFiles: (params?: Record<string, string>): Promise<unknown> =>
       ipcRenderer.invoke('api:getFiles', params),
@@ -73,6 +76,23 @@ contextBridge.exposeInMainWorld('recall', {
     get: (): Promise<unknown> => ipcRenderer.invoke('settings:get'),
     update: (partial: unknown): Promise<unknown> =>
       ipcRenderer.invoke('settings:update', partial),
+  },
+  events: {
+    list: (date?: string): Promise<unknown> => ipcRenderer.invoke('events:list', date),
+    create: (payload: {
+      title: string;
+      event_date: string;
+      event_time?: string;
+      notes?: string;
+    }): Promise<unknown> => ipcRenderer.invoke('events:create', payload),
+    delete: (id: string): Promise<unknown> => ipcRenderer.invoke('events:delete', id),
+  },
+  clipboard: {
+    writeText: (text: string): Promise<boolean> => ipcRenderer.invoke('clipboard:write-text', text),
+    writeImage: (dataUrl: string): Promise<boolean> => ipcRenderer.invoke('clipboard:write-image', dataUrl),
+    skipNext: (): Promise<boolean> => ipcRenderer.invoke('clipboard:skip-next'),
+    saveImage: (dataUrl: string, suggestedName?: string): Promise<{ ok: boolean; path?: string; error?: string }> =>
+      ipcRenderer.invoke('clipboard:save-image', dataUrl, suggestedName),
   },
   app: {
     showMain: (): Promise<boolean> => ipcRenderer.invoke('app:show-main'),

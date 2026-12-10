@@ -26,6 +26,9 @@ def _prepare_paths() -> Path:
             sys.path.insert(0, str(root))
 
     data_dir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Recall"
+    if os.name != "nt" and not (data_dir / "recall.db").exists():
+        data_dir = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "Recall"
+    data_dir = Path(os.getenv("RECALL_DATA_DIR") or data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "recall.db"
     os.environ.setdefault("DATABASE_URL", f"sqlite:///{db_path.as_posix()}")
@@ -55,7 +58,7 @@ def main() -> None:
         with open(log_path, "a", encoding="utf-8") as log:
             log.write(f"\n--- starting Recall backend on {host}:{port} ---\n")
 
-        uvicorn.run(
+        config = uvicorn.Config(
             app,
             host=host,
             port=port,
@@ -63,6 +66,16 @@ def main() -> None:
             reload=False,
             workers=1,
         )
+        server = uvicorn.Server(config)
+        if os.getenv("RECALL_PARENT_PIPE") == "1":
+            import threading
+
+            def wait_for_parent_exit():
+                sys.stdin.buffer.read()
+                server.should_exit = True
+
+            threading.Thread(target=wait_for_parent_exit, daemon=True).start()
+        server.run()
     except Exception:
         try:
             with open(log_path, "a", encoding="utf-8") as log:

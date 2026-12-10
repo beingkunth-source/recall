@@ -3,7 +3,7 @@ Pydantic schemas for Recall API request/response validation.
 """
 
 from datetime import datetime
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
@@ -98,6 +98,9 @@ class SearchResponse(BaseModel):
     total: int
     query: str
     took_ms: Optional[float] = None
+    intent: Optional[str] = None
+    intent_query: Optional[str] = None
+    smart_payload: Optional[dict[str, Any]] = None
 
 
 # ---------------------------------------------------------------------------

@@ -59,7 +59,10 @@ async def run_direct_tests():
             try:
                 font = ImageFont.truetype("arial.ttf", size=32)
             except Exception:
-                font = ImageFont.load_default()
+                try:
+                    font = ImageFont.truetype("DejaVuSans.ttf", size=32)
+                except OSError:
+                    font = ImageFont.load_default(size=32)
             draw.text((25, 35), "Invoice Number INV-98765", fill="black", font=font)
             img.save(img_path)
 

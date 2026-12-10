@@ -127,14 +127,10 @@ def extract_pdf(path: str) -> tuple[Optional[str], str]:
             from core.pdf.extractor import PDFExtractor
             _pdf_extractor = PDFExtractor()
 
-        result = _pdf_extractor.extract_text(path)
+        result = _pdf_extractor.extract_page(path, 1)
         if not result.get("success"):
             return None, "pdf_text"
-        pages = result.get("pages") or []
-        text = "\n\n".join(
-            f"[Page {p.get('page_number')}]\n{p.get('text') or ''}" for p in pages
-        )
-        return text, "pdf_text"
+        return "[Page 1]\n" + result["text"], "pdf_text"
     except Exception as exc:
         logger.warning("pdf extract failed %s: %s", path, exc)
         return None, "pdf_text"

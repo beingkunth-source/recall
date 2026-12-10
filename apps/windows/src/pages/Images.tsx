@@ -100,7 +100,7 @@ function Images() {
                 onClick={() => void openLocalPath(file.file_path)}
                 className="liquid-card rounded-2xl overflow-hidden text-left group hover:scale-[1.02] transition-all duration-200"
               >
-                <div className="aspect-[4/3] bg-gradient-to-br from-violet-500/10 to-indigo-500/10 flex items-center justify-center border-b border-white/60">
+                <div className="aspect-[4/3] bg-slate-50 flex items-center justify-center border-b border-slate-200">
                   <ImageIcon
                     size={36}
                     className="text-violet-400 group-hover:scale-110 group-hover:text-violet-600 transition-all duration-300"

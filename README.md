@@ -2,6 +2,33 @@
 
 Recall is an intelligent desktop digital search engine for Windows 11 (compatible with Linux) that enables users to search for text and information inside screenshots, images, PDFs, documents, and notes.
 
+## Install Recall 0.1.1
+
+The x64 packages are in `apps/windows/release/`.
+
+- **Windows** — Open `Recall-Setup-0.1.1-x64.exe`, complete setup, then choose **Recall** in the Start Menu. Remove it from Installed apps. The installer is unsigned.
+- **Ubuntu** — Open `recall_0.1.1_amd64.deb` with the system software installer, then launch **Recall** from Applications. The package was installed and tested on Ubuntu 22.04 x64 with an X11 display.
+- **Portable Linux** — Mark `Recall-0.1.1.AppImage` executable in the file manager’s permissions and open it. The extraction launch mode was tested on Ubuntu 22.04. Normal FUSE mounting and other Linux releases still need testing.
+
+Choose **Quit** in the tray to exit Recall. Closing its main window leaves search available. Local document search and OCR use the bundled backend. AI provider and model settings are in **Settings**. AI Chat has an explicit control for including local file excerpts.
+
+On Windows the database lives in `%LOCALAPPDATA%/Recall`. On Linux new profiles use `$XDG_DATA_HOME/Recall`, normally `~/.local/share/Recall`. Recall also opens an existing `~/Recall/recall.db`. Electron stores settings in its per-user configuration directory.
+
+## Build release packages
+
+Use a native x64 build environment. Node 22, npm and Python are build tools. Windows also needs a Tesseract distribution under `bin/tesseract` or in Program Files. The Linux build uses Tesseract with English and orientation data, ImageMagick, the shared Python library, venv, binutils, fakeroot and the electron-builder packaging tools.
+
+```powershell
+python -m venv .venv
+./scripts/build_windows.ps1 -Embedded
+```
+
+```sh
+bash scripts/build_linux.sh
+```
+
+The manual **Build Recall installers** workflow runs Windows and Ubuntu jobs and saves their outputs as CI artifacts. It requires the source and workflow to be present on the selected branch. The Windows release can also be cross-built by staging its embedded interpreter with `scripts/stage_windows_backend.py`, compiling the desktop app and running electron-builder with `--win nsis --x64 --publish never` under Wine. See the release verification notes in `docs/release-0.1.1.md`.
+
 ---
 
 ## 🏛️ System Architecture

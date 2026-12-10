@@ -94,7 +94,7 @@ function Notes() {
                 <StatusBadge status={file.status} />
               </div>
               {file.extracted_text && (
-                <p className="text-xs text-slate-600 line-clamp-3 pl-10 mb-3 bg-white/40 p-2 rounded-xl border border-white/60 leading-relaxed font-mono">
+                <p className="text-xs text-slate-600 line-clamp-3 pl-10 mb-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 leading-relaxed font-mono">
                   {file.extracted_text}
                 </p>
               )}

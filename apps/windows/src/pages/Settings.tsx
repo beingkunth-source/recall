@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import recallLogo from '@/assets/recall-logo.png';
+const recallLogo = './recall-logo.png';
 import {
   Settings as SettingsIcon,
   Database,
@@ -19,6 +19,9 @@ import {
   Bot,
   Key,
   Server,
+  Clipboard as ClipboardIcon,
+  Network,
+  Copy,
 } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api } from '@/services/api';
@@ -77,6 +80,16 @@ function Settings() {
   const [testingAi, setTestingAi] = useState(false);
   const [aiStatusMessage, setAiStatusMessage] = useState<string | null>(null);
 
+  // VectorDash Clipboard & MCP Server configuration
+  const [clipboardEnabled, setClipboardEnabled] = useState(true);
+  const [clipboardCaptureImages, setClipboardCaptureImages] = useState(true);
+  const [mcpEnabled, setMcpEnabled] = useState(false);
+  const [mcpPort, setMcpPort] = useState(8790);
+  const [mcpAuth, setMcpAuth] = useState(true);
+  const [mcpToken, setMcpToken] = useState('');
+  const [mcpRunning, setMcpRunning] = useState(false);
+  const [mcpUrl, setMcpUrl] = useState('http://127.0.0.1:8790/mcp');
+
   const { data: health } = useApi<HealthResponse>(
     useCallback(() => api.getHealth(), [])
   );
@@ -102,6 +115,19 @@ function Settings() {
           if (settings.ollamaModel) setOllamaModel(settings.ollamaModel);
           if (settings.apiKey) setApiKey(settings.apiKey);
           if (settings.apiModel) setApiModel(settings.apiModel);
+          if (typeof settings.clipboardEnabled === 'boolean') setClipboardEnabled(settings.clipboardEnabled);
+          if (typeof settings.clipboardCaptureImages === 'boolean') setClipboardCaptureImages(settings.clipboardCaptureImages);
+          if (typeof settings.mcpEnabled === 'boolean') setMcpEnabled(settings.mcpEnabled);
+          if (typeof settings.mcpPort === 'number') setMcpPort(settings.mcpPort);
+          if (typeof settings.mcpAuth === 'boolean') setMcpAuth(settings.mcpAuth);
+          if (settings.mcpToken) setMcpToken(settings.mcpToken);
+        }
+        try {
+          const mcp = await api.getMcpStatus();
+          setMcpRunning(mcp.running);
+          setMcpUrl(mcp.url);
+        } catch {
+          /* ignore */
         }
         const info = (await window.recall?.quickSearch?.getShortcut?.()) as
           | { accelerator?: string }
@@ -262,14 +288,14 @@ function Settings() {
       </div>
 
       {/* General Settings */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-white/80">
-        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-white/60 bg-white/40">
-          <div className="w-8 h-8 rounded-lg bg-violet-100/80 flex items-center justify-center text-violet-600">
+      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center text-violet-600">
             <SettingsIcon size={16} />
           </div>
           <h2 className="text-sm font-semibold text-slate-800">General</h2>
         </div>
-        <div className="px-6 divide-y divide-white/60">
+        <div className="px-6 divide-y divide-slate-100">
           <ToggleOption
             label="Launch at login"
             description="Start Recall in the background when Windows signs in (opt-in)"
@@ -292,9 +318,9 @@ function Settings() {
       </section>
 
       {/* Quick Search Shortcut */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-white/80">
-        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-white/60 bg-white/40">
-          <div className="w-8 h-8 rounded-lg bg-indigo-100/80 flex items-center justify-center text-indigo-600">
+      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600">
             <Keyboard size={16} />
           </div>
           <h2 className="text-sm font-semibold text-slate-800">Quick Search Overlay</h2>
@@ -320,7 +346,7 @@ function Settings() {
                 value={shortcut}
                 onChange={(e) => setShortcut(e.target.value)}
                 placeholder="Control+Space"
-                className="flex-1 h-10 px-3.5 bg-white/70 border border-slate-200/80 rounded-xl text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
+                className="flex-1 h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
               />
               <button
                 type="button"
@@ -338,9 +364,9 @@ function Settings() {
       </section>
 
       {/* Local storage indexing */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-white/80">
-        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-white/60 bg-white/40">
-          <div className="w-8 h-8 rounded-lg bg-emerald-100/80 flex items-center justify-center text-emerald-600">
+      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600">
             <HardDrive size={16} />
           </div>
           <h2 className="text-sm font-semibold text-slate-800">Local Storage Indexing</h2>
@@ -351,25 +377,25 @@ function Settings() {
           </p>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-            <div className="rounded-xl bg-white/50 border border-white/60 p-3.5 backdrop-blur-sm">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Status</p>
               <p className="font-bold text-slate-800 capitalize mt-1">
                 {indexing?.paused ? 'paused' : indexing?.status || '—'}
               </p>
             </div>
-            <div className="rounded-xl bg-white/50 border border-white/60 p-3.5 backdrop-blur-sm">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Indexed</p>
               <p className="font-bold text-violet-700 mt-1">
                 {indexing?.files_indexed ?? '—'}
               </p>
             </div>
-            <div className="rounded-xl bg-white/50 border border-white/60 p-3.5 backdrop-blur-sm">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Pending</p>
               <p className="font-bold text-amber-600 mt-1">
                 {indexing?.files_pending ?? '—'}
               </p>
             </div>
-            <div className="rounded-xl bg-white/50 border border-white/60 p-3.5 backdrop-blur-sm">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
               <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Failed</p>
               <p className="font-bold text-rose-600 mt-1">
                 {indexing?.files_failed ?? '—'}
@@ -378,7 +404,7 @@ function Settings() {
           </div>
 
           {indexing?.current_file && (
-            <p className="text-xs text-slate-500 truncate bg-white/40 p-2 rounded-lg border border-white/60" title={indexing.current_file}>
+            <p className="text-xs text-slate-500 truncate bg-slate-50 p-2 rounded-lg border border-slate-200" title={indexing.current_file}>
               Indexing: {indexing.current_file}
             </p>
           )}
@@ -396,7 +422,7 @@ function Settings() {
               <button
                 type="button"
                 onClick={() => void api.resumeIndexing().then(() => refetchIndexing())}
-                className="liquid-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/80 border border-white/80 rounded-xl text-xs font-semibold text-slate-700 shadow-sm"
+                className="liquid-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 shadow-sm"
               >
                 <Play size={15} />
                 Resume
@@ -405,7 +431,7 @@ function Settings() {
               <button
                 type="button"
                 onClick={() => void api.pauseIndexing().then(() => refetchIndexing())}
-                className="liquid-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/80 border border-white/80 rounded-xl text-xs font-semibold text-slate-700 shadow-sm"
+                className="liquid-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 shadow-sm"
               >
                 <Pause size={15} />
                 Pause
@@ -419,7 +445,7 @@ function Settings() {
                   refetchIndexing();
                 })
               }
-              className="liquid-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/80 border border-white/80 rounded-xl text-xs font-semibold text-slate-700 shadow-sm"
+              className="liquid-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 shadow-sm"
             >
               <RefreshCw size={15} />
               Rescan
@@ -433,7 +459,7 @@ function Settings() {
                   refetchIndexing();
                 });
               }}
-              className="liquid-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/80 border border-white/80 rounded-xl text-xs font-semibold text-slate-700 shadow-sm"
+              className="liquid-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 shadow-sm"
             >
               Rebuild index
             </button>
@@ -467,7 +493,7 @@ function Settings() {
                     type="button"
                     disabled={already}
                     onClick={() => void addDrive(d.path)}
-                    className="liquid-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/80 bg-white/70 text-xs font-medium text-slate-700 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                    className="liquid-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
                   >
                     <HardDrive size={13} />
                     {d.label}
@@ -483,11 +509,34 @@ function Settings() {
               Indexed Folders
             </p>
             {(indexing?.roots || []).length === 0 ? (
-              <p className="text-xs text-slate-400 py-2">
-                No folders yet — add Documents, Downloads, or a drive to begin.
-              </p>
+              <div className="py-3 space-y-2">
+                <p className="text-xs text-slate-400">
+                  No folders yet — add Documents, Downloads, or a drive to begin.
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void api.seedDefaultRoots().then((res) => {
+                      toast(
+                        `Added ${res.roots?.length ?? 0} default folders`,
+                        'success'
+                      );
+                      refetchIndexing();
+                    }).catch((err) =>
+                      toast(
+                        err instanceof Error ? err.message : 'Could not seed folders',
+                        'error'
+                      )
+                    )
+                  }
+                  className="liquid-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white rounded-xl text-xs font-semibold shadow-sm"
+                >
+                  <Plus size={15} />
+                  Index my folders (Documents, Desktop, Downloads…)
+                </button>
+              </div>
             ) : (
-              <ul className="divide-y divide-white/60 border border-white/80 rounded-xl overflow-hidden bg-white/40">
+              <ul className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
                 {(indexing?.roots || []).map((root) => (
                   <li
                     key={root.id}
@@ -522,9 +571,9 @@ function Settings() {
       </section>
 
       {/* Processing */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-white/80">
-        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-white/60 bg-white/40">
-          <div className="w-8 h-8 rounded-lg bg-amber-100/80 flex items-center justify-center text-amber-600">
+      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600">
             <Cpu size={16} />
           </div>
           <h2 className="text-sm font-semibold text-slate-800">Processing Engine</h2>
@@ -542,7 +591,7 @@ function Settings() {
               type="text"
               value={tesseractPath}
               onChange={(e) => setTesseractPath(e.target.value)}
-              className="w-full h-10 px-3.5 bg-white/70 border border-slate-200/80 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
+              className="w-full h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
             />
             <p className="text-xs text-slate-400 mt-1">
               Embedded standalone binary automatically located in bin/tesseract or standard system path.
@@ -552,9 +601,9 @@ function Settings() {
       </section>
 
       {/* AI Assistant Configuration */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-white/80">
-        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-white/60 bg-white/40">
-          <div className="w-8 h-8 rounded-lg bg-emerald-100/80 flex items-center justify-center text-emerald-600">
+      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600">
             <Bot size={16} />
           </div>
           <h2 className="text-sm font-semibold text-slate-800">AI Assistant (Ollama & Cloud Models)</h2>
@@ -578,7 +627,7 @@ function Settings() {
                   className={`liquid-btn flex items-center justify-center gap-1.5 p-2.5 rounded-xl text-xs font-medium border transition-all ${
                     aiProvider === p.id
                       ? 'bg-violet-600 text-white border-violet-600 shadow-sm shadow-violet-500/25'
-                      : 'bg-white/80 hover:bg-white text-slate-700 border-slate-200/80'
+                      : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
                   }`}
                 >
                   {p.icon}
@@ -599,7 +648,7 @@ function Settings() {
                   value={ollamaEndpoint}
                   onChange={(e) => setOllamaEndpoint(e.target.value)}
                   placeholder="http://127.0.0.1:11434"
-                  className="w-full h-10 px-3.5 bg-white/70 border border-slate-200/80 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
+                  className="w-full h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">Default local port is 11434</p>
               </div>
@@ -612,7 +661,7 @@ function Settings() {
                   value={ollamaModel}
                   onChange={(e) => setOllamaModel(e.target.value)}
                   placeholder="llama3.2, mistral, qwen2.5, phi3, etc."
-                  className="w-full h-10 px-3.5 bg-white/70 border border-slate-200/80 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
+                  className="w-full h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">e.g. llama3.2, mistral, phi3</p>
               </div>
@@ -630,7 +679,7 @@ function Settings() {
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
                   placeholder={aiProvider === 'openai' ? 'sk-...' : 'AIzaSy...'}
-                  className="w-full h-10 px-3.5 bg-white/70 border border-slate-200/80 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
+                  className="w-full h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
                 />
               </div>
               <div>
@@ -642,7 +691,7 @@ function Settings() {
                   value={apiModel}
                   onChange={(e) => setApiModel(e.target.value)}
                   placeholder={aiProvider === 'openai' ? 'gpt-4o-mini' : 'gemini-1.5-flash'}
-                  className="w-full h-10 px-3.5 bg-white/70 border border-slate-200/80 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
+                  className="w-full h-10 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500/30 focus:border-violet-400 focus:bg-white transition-all"
                 />
               </div>
             </div>
@@ -666,7 +715,7 @@ function Settings() {
               type="button"
               onClick={testAiConnection}
               disabled={testingAi}
-              className="liquid-btn px-4 py-2 bg-white/80 hover:bg-white text-slate-700 border border-slate-200/80 rounded-xl text-xs font-semibold shadow-sm transition-all"
+              className="liquid-btn px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold shadow-sm transition-all"
             >
               {testingAi ? 'Testing Connection…' : 'Test Connection'}
             </button>
@@ -674,15 +723,138 @@ function Settings() {
         </div>
       </section>
 
+      {/* Clipboard Manager */}
+      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center text-violet-600">
+            <ClipboardIcon size={16} />
+          </div>
+          <h2 className="text-sm font-semibold text-slate-800">Clipboard Manager</h2>
+        </div>
+        <div className="px-6 divide-y divide-slate-100">
+          <ToggleOption
+            label="Enable clipboard history"
+            description="Automatically record copied text and links locally"
+            enabled={clipboardEnabled}
+            onToggle={() => {
+              const next = !clipboardEnabled;
+              setClipboardEnabled(next);
+              void window.recall?.settings?.update?.({ clipboardEnabled: next });
+            }}
+          />
+          <ToggleOption
+            label="Capture copied images"
+            description="Store copied screenshots and images in local clipboard history"
+            enabled={clipboardCaptureImages}
+            onToggle={() => {
+              const next = !clipboardCaptureImages;
+              setClipboardCaptureImages(next);
+              void window.recall?.settings?.update?.({ clipboardCaptureImages: next });
+            }}
+          />
+        </div>
+      </section>
+
+      {/* MCP Server (VectorDash Agent Access) */}
+      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600">
+              <Network size={16} />
+            </div>
+            <h2 className="text-sm font-semibold text-slate-800">MCP Server (Agent Access)</h2>
+          </div>
+          <span
+            className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+              mcpRunning ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
+            }`}
+          >
+            {mcpRunning ? `Running · :${mcpPort}` : 'Stopped'}
+          </span>
+        </div>
+        <div className="px-6 py-4 space-y-4">
+          <ToggleOption
+            label="Enable MCP Streamable HTTP Server"
+            description="Allow trusted local AI agents to search indexed files via HTTP POST /mcp"
+            enabled={mcpEnabled}
+            onToggle={() => {
+              const next = !mcpEnabled;
+              setMcpEnabled(next);
+              void window.recall?.settings?.update?.({ mcpEnabled: next }).then(async () => {
+                window.setTimeout(async () => {
+                  try {
+                    const st = await api.reloadMcp();
+                    setMcpRunning(st.running);
+                    setMcpUrl(st.url);
+                  } catch {
+                    /* ignore */
+                  }
+                }, 150);
+              });
+            }}
+          />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">
+                MCP Port
+              </label>
+              <input
+                type="number"
+                value={mcpPort}
+                onChange={(e) => setMcpPort(Number(e.target.value) || 8790)}
+                className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
+              />
+            </div>
+            <div className="flex items-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const cfg = JSON.stringify(
+                    {
+                      url: mcpUrl || `http://127.0.0.1:${mcpPort}/mcp`,
+                      transport: 'streamable-http',
+                      headers: mcpAuth ? { Authorization: `Bearer ${mcpToken}` } : {},
+                    },
+                    null,
+                    2
+                  );
+                  void navigator.clipboard.writeText(cfg);
+                  toast('MCP connection config copied', 'success');
+                }}
+                className="h-9 px-3.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+              >
+                <Copy size={13} /> Copy MCP connection
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void window.recall?.settings
+                    ?.update?.({ mcpEnabled, mcpPort, mcpAuth })
+                    .then(async () => {
+                      const st = await api.reloadMcp();
+                      setMcpRunning(st.running);
+                      setMcpUrl(st.url);
+                      toast(st.running ? `MCP running at ${st.url}` : 'MCP server stopped', 'info');
+                    });
+                }}
+                className="h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+              >
+                Apply MCP
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Storage and Database */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-white/80">
-        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-white/60 bg-white/40">
-          <div className="w-8 h-8 rounded-lg bg-sky-100/80 flex items-center justify-center text-sky-600">
+      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="w-8 h-8 rounded-lg bg-sky-100 flex items-center justify-center text-sky-600">
             <Database size={16} />
           </div>
           <h2 className="text-sm font-semibold text-slate-800">Storage & Database</h2>
         </div>
-        <div className="px-6 py-4 space-y-3 divide-y divide-white/60">
+        <div className="px-6 py-4 space-y-3 divide-y divide-slate-100">
           <div className="flex items-center justify-between pt-1">
             <div className="flex items-center gap-2">
               <FolderOpen size={16} className="text-slate-400" />
@@ -722,14 +894,14 @@ function Settings() {
       </section>
 
       {/* About */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-white/80">
-        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-white/60 bg-white/40">
-          <div className="w-8 h-8 rounded-lg bg-purple-100/80 flex items-center justify-center text-purple-600">
+      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+        <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
+          <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600">
             <Info size={16} />
           </div>
           <h2 className="text-sm font-semibold text-slate-800">About Recall</h2>
         </div>
-        <div className="px-6 py-4 space-y-3 divide-y divide-white/60">
+        <div className="px-6 py-4 space-y-3 divide-y divide-slate-100">
           <div className="flex items-center justify-between pt-1">
             <span className="text-sm text-slate-700">Application</span>
             <span className="inline-flex items-center gap-2 text-sm font-bold text-slate-800">
@@ -744,7 +916,7 @@ function Settings() {
           </div>
           <div className="flex items-center justify-between pt-3">
             <span className="text-sm text-slate-700">Version</span>
-            <span className="text-xs text-slate-500 font-mono font-medium">0.1.0 (Windows 11 Liquid)</span>
+            <span className="text-xs text-slate-500 font-mono font-medium">0.1.0 (Desktop)</span>
           </div>
           <div className="flex items-center justify-between pt-3">
             <span className="text-sm text-slate-700">Backend Status</span>

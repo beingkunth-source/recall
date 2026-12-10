@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    Boolean,
     Column,
     String,
     Integer,
@@ -125,3 +126,44 @@ class Note(Base):
 
     def __repr__(self) -> str:
         return f"<Note(id={self.id!r}, title={self.title!r})>"
+
+
+class CalendarEvent(Base):
+    """A user-created local calendar event associated with a specific ISO date."""
+
+    __tablename__ = "calendar_events"
+
+    id = Column(String(36), primary_key=True, default=_generate_uuid)
+    title = Column(String(512), nullable=False)
+    event_date = Column(String(10), nullable=False, index=True)  # YYYY-MM-DD
+    event_time = Column(String(16), nullable=True)  # optional HH:MM
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+    def __repr__(self) -> str:
+        return f"<CalendarEvent(id={self.id!r}, date={self.event_date!r}, title={self.title!r})>"
+
+
+class ClipboardItem(Base):
+    """A captured clipboard item (text, link, or image) managed by Recall."""
+
+    __tablename__ = "clipboard_items"
+
+    id = Column(String(36), primary_key=True, default=_generate_uuid)
+    kind = Column(String(20), nullable=False, index=True)  # text | link | image
+    title = Column(String(256), nullable=True)
+    tags = Column(String(512), nullable=True)
+    content_text = Column(Text, nullable=True)
+    image_b64 = Column(Text, nullable=True)  # data:image/png;base64,...
+    content_hash = Column(String(64), nullable=False, unique=True, index=True)
+    char_count = Column(Integer, default=0)
+    image_width = Column(Integer, nullable=True)
+    image_height = Column(Integer, nullable=True)
+    source_app = Column(String(256), nullable=True)
+    pinned = Column(Boolean, default=False, nullable=False, index=True)
+    saved = Column(Boolean, default=False, nullable=False, index=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False, index=True)
+
+    def __repr__(self) -> str:
+        return f"<ClipboardItem(id={self.id!r}, kind={self.kind!r}, pinned={self.pinned})>"

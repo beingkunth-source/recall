@@ -3,7 +3,6 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
-  createQuickSearchWindow,
   destroyQuickSearchWindow,
   showQuickSearch,
   toggleQuickSearch,
@@ -19,15 +18,16 @@ import {
 } from './quick-search/ipc';
 import { loadAppIcon } from './icon';
 import { resolvePreload } from './preload-path';
-import { startBackendInBackground, stopBackend } from './backend-process';
+import { resolveBackendBaseUrl, startBackendInBackground, stopBackend } from './backend-process';
+import { launchWindowsAppUri } from './app-launcher';
+import { startClipboardMonitor, stopClipboardMonitor } from './clipboard-monitor';
 
 app.setAppUserModelId('com.recall.app');
 app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('enable-zero-copy');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 
-const BACKEND_URL = 'http://127.0.0.1:8000';
-
+const startHidden = process.argv.includes('--hidden');
 let mainWindow: BrowserWindow | null = null;
 let isQuitting = false;
 
@@ -50,9 +50,9 @@ function createWindow(): void {
     frame: true,
     titleBarStyle: 'default',
     title: 'Recall',
-    backgroundColor: '#f3f0f8',
+    backgroundColor: '#f6f7fb',
     icon: loadAppIcon(),
-    show: true,
+    show: !startHidden,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -77,7 +77,7 @@ function createWindow(): void {
 
   mainWindow.once('ready-to-show', () => {
     console.log('[Recall] mainWindow ready-to-show');
-    if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow && !mainWindow.isDestroyed() && !startHidden) {
       mainWindow.show();
       mainWindow.focus();
     }
@@ -122,6 +122,7 @@ function quitApp(): void {
   unregisterQuickSearchShortcut();
   destroyTray();
   destroyQuickSearchWindow();
+  stopClipboardMonitor();
   stopBackend();
   app.quit();
 }
@@ -162,8 +163,9 @@ async function makeRequest(
   endpoint: string,
   body?: unknown
 ): Promise<unknown> {
+  const baseUrl = await resolveBackendBaseUrl();
   return new Promise((resolve, reject) => {
-    const url = `${BACKEND_URL}${endpoint}`;
+    const url = `${baseUrl}${endpoint}`;
     const request = net.request({ method, url });
     request.setHeader('Content-Type', 'application/json');
     request.setHeader('Accept', 'application/json');
@@ -193,6 +195,27 @@ async function makeRequest(
 }
 
 function registerCoreIpc(): void {
+  ipcMain.handle('api:request', async (event, endpoint: string, method: string, body?: string, timeoutMs = 8000) => {
+    const frame = event.senderFrame;
+    const renderer = pathToFileURL(path.join(app.getAppPath(), 'dist/index.html')).href;
+    if (app.isPackaged && (!frame || frame.url.split('#')[0] !== renderer || frame.parent)) {
+      throw new Error('Unknown renderer');
+    }
+    if (!/^\/(health|stats|files|search|indexing|clipboard|events|ai)(?:[/?]|$)/.test(endpoint)
+        || !['GET', 'POST', 'PATCH', 'PUT', 'DELETE'].includes(method)) {
+      throw new Error('Unknown backend request');
+    }
+    const base = await resolveBackendBaseUrl();
+    const url = new URL(endpoint, base);
+    if (url.origin !== base) throw new Error('Invalid backend address');
+    const response = await fetch(url, {
+      method, body, redirect: 'error',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(Math.min(180000, Math.max(1, timeoutMs))),
+    });
+    return { status: response.status, text: await response.text() };
+  });
+  ipcMain.handle('api:getBaseUrl', async () => resolveBackendBaseUrl());
   ipcMain.handle('api:getHealth', async () => makeRequest('GET', '/health'));
   ipcMain.handle('api:getFiles', async (_e, params?: Record<string, string>) => {
     const query = params ? '?' + new URLSearchParams(params).toString() : '';
@@ -287,12 +310,23 @@ function registerCoreIpc(): void {
   });
 
   ipcMain.handle('shell:openPath', async (_e, filePath: string) => {
+    if (typeof filePath === 'string' && filePath.startsWith('app://')) {
+      const res = await launchWindowsAppUri(filePath);
+      return res.ok ? '' : (res.error || 'Could not launch application');
+    }
+    if (typeof filePath === 'string' && filePath.startsWith('ms-settings:')) {
+      await shell.openExternal(filePath);
+      return '';
+    }
     if (filePath && fs.existsSync(filePath)) return shell.openPath(filePath);
     return 'File not found';
   });
 
   ipcMain.handle('shell:openExternal', async (_e, url: string) => {
-    if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
+    if (
+      typeof url === 'string' &&
+      (url.startsWith('https://') || url.startsWith('http://') || url.startsWith('ms-settings:'))
+    ) {
       await shell.openExternal(url);
     }
   });
@@ -328,28 +362,31 @@ if (gotLock) app.whenReady().then(() => {
   registerQuickSearchIpc({ showMain: showMainWindow, openSettings });
   applyLaunchAtLoginFromSettings();
 
+  const shortcutResult = registerQuickSearchShortcut(() => toggleQuickSearch());
+  const shortcutLogLine = shortcutResult.error
+    ? `Quick Search shortcut error: ${shortcutResult.error}`
+    : shortcutResult.usedFallback
+      ? `Primary shortcut unavailable; using ${shortcutResult.accelerator}`
+      : `Quick Search shortcut registered: ${shortcutResult.accelerator}`;
+  console.info('[Recall]', shortcutLogLine);
+  try {
+    fs.appendFileSync(
+      path.join(app.getPath('userData'), 'backend-launch.log'),
+      `[${new Date().toISOString()}] ${shortcutLogLine}\n`
+    );
+  } catch {
+    /* ignore */
+  }
+
   createTray({
     showMain: showMainWindow,
     openSettings,
     quit: quitApp,
   });
 
-  const shortcutResult = registerQuickSearchShortcut(() => toggleQuickSearch());
-  if (shortcutResult.error) {
-    console.warn('[Recall] Quick Search shortcut:', shortcutResult.error);
-  } else if (shortcutResult.usedFallback) {
-    console.info(
-      `[Recall] Primary shortcut unavailable; using ${shortcutResult.accelerator}`
-    );
-  }
-
   // Self-host local backend concurrently in the background
   startBackendInBackground();
-
-  // Defer creating secondary quick search HUD window until after initial paint
-  setTimeout(() => {
-    createQuickSearchWindow();
-  }, 1200);
+  startClipboardMonitor();
 
   app.on('activate', () => {
     showMainWindow();
@@ -361,6 +398,7 @@ app.on('before-quit', () => {
   unregisterQuickSearchShortcut();
   destroyTray();
   destroyQuickSearchWindow();
+  stopClipboardMonitor();
   stopBackend();
 });
 

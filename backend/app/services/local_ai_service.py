@@ -22,7 +22,7 @@ def _read_user_ai_settings() -> Dict[str, Any]:
     """Reads configured AI settings from Electron userData settings.json."""
     try:
         appdata = os.environ.get("APPDATA", "")
-        settings_file = Path(appdata) / "Recall" / "settings.json"
+        settings_file = Path(os.getenv("RECALL_SETTINGS_PATH") or Path(appdata) / "Recall" / "settings.json")
         if settings_file.exists():
             with open(settings_file, "r", encoding="utf-8") as f:
                 return json.load(f)

@@ -1,4 +1,16 @@
-const API_BASE = 'http://127.0.0.1:8000';
+const DEFAULT_API_BASE = 'http://127.0.0.1:8000';
+
+async function getApiBase(): Promise<string> {
+  try {
+    if (window.recall?.api?.getBaseUrl) {
+      const url = await window.recall.api.getBaseUrl();
+      if (url) return url;
+    }
+  } catch {
+    /* ignore */
+  }
+  return DEFAULT_API_BASE;
+}
 
 export interface FileRecord {
   id: string | number;
@@ -54,8 +66,21 @@ export interface CreateFileData {
   content?: string;
 }
 
-async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
-  const url = `${API_BASE}${endpoint}`;
+async function request<T>(
+  endpoint: string,
+  options?: RequestInit,
+  timeoutMs = 8000
+): Promise<T> {
+  if (window.recall?.api?.request) {
+    const result = await window.recall.api.request(endpoint, options?.method || 'GET',
+      typeof options?.body === 'string' ? options.body : undefined, timeoutMs);
+    if (result.status >= 400) throw new Error(result.text || `Backend returned ${result.status}`);
+    return (result.text ? JSON.parse(result.text) : undefined) as T;
+  }
+  const base = await getApiBase();
+  const url = `${base}${endpoint}`;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(url, {
@@ -63,6 +88,7 @@ async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
+      signal: controller.signal,
       ...options,
     });
 
@@ -75,10 +101,15 @@ async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
 
     return (await response.json()) as T;
   } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('Request to backend timed out.');
+    }
     if (error instanceof TypeError && error.message === 'Failed to fetch') {
       throw new Error('Cannot connect to backend. Is the server running?');
     }
     throw error;
+  } finally {
+    window.clearTimeout(timer);
   }
 }
 
@@ -236,7 +267,148 @@ export const api = {
   async getDefaultRoots(): Promise<{ roots: string[] }> {
     return request('/indexing/default-roots');
   },
+
+  async getFilePreview(fileId: string): Promise<FilePreviewData> {
+    return request<FilePreviewData>(`/files/${encodeURIComponent(fileId)}/preview`);
+  },
+
+  async listClipboard(filter = 'all', q = '', limit = 100): Promise<ClipboardListResponse> {
+    const params = new URLSearchParams({ filter, limit: String(limit) });
+    if (q.trim()) params.set('q', q.trim());
+    return request<ClipboardListResponse>(`/clipboard?${params.toString()}`);
+  },
+
+  async captureClipboard(payload: {
+    content_text?: string;
+    image_b64?: string;
+    title?: string;
+    tags?: string;
+    saved?: boolean;
+    pinned?: boolean;
+  }): Promise<ClipboardRecord> {
+    return request<ClipboardRecord>('/clipboard', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateClipboard(
+    id: string,
+    patch: { title?: string; tags?: string; content_text?: string; pinned?: boolean; saved?: boolean }
+  ): Promise<ClipboardRecord> {
+    return request<ClipboardRecord>(`/clipboard/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+
+  async deleteClipboard(id: string): Promise<void> {
+    if (window.recall?.api?.request) {
+      await request(`/clipboard/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      return;
+    }
+    const base = await getApiBase();
+    await fetch(`${base}/clipboard/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  },
+
+  async clearClipboard(keepSaved = true): Promise<{ deleted: number }> {
+    return request(`/clipboard/clear?keep_saved=${keepSaved ? 'true' : 'false'}`, {
+      method: 'POST',
+    });
+  },
+
+  async exportClipboard(): Promise<string> {
+    const base = await getApiBase();
+    if (window.recall?.api?.request) {
+      const response = await window.recall.api.request('/clipboard/export', 'GET');
+      if (response.status >= 400) throw new Error(response.text);
+      return response.text;
+    }
+    const res = await fetch(`${base}/clipboard/export`);
+    return res.text();
+  },
+
+  async importClipboard(jsonl: string): Promise<{ imported: number }> {
+    return request('/clipboard/import', {
+      method: 'POST',
+      body: JSON.stringify({ jsonl }),
+    });
+  },
+
+  async aiChat(payload: {
+    messages: Array<{ role: 'user' | 'assistant'; content: string; image_b64?: string }>;
+    response_length: 'brief' | 'medium' | 'full';
+    use_local_search: boolean;
+    use_web_search: boolean;
+  }): Promise<AIChatResponse> {
+    return request<AIChatResponse>(
+      '/ai/chat',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      30000
+    );
+  },
+
+  async getMcpStatus(): Promise<{ running: boolean; port: number; url: string; error?: string | null }> {
+    return request('/ai/mcp/status');
+  },
+
+  async reloadMcp(): Promise<{ running: boolean; port: number; url: string; error?: string | null }> {
+    return request('/ai/mcp/reload', { method: 'POST' });
+  },
+
+  async quickSearch(q: string, limit = 10): Promise<any> {
+    const params = new URLSearchParams({ q, limit: String(limit) });
+    return request(`/search/quick?${params.toString()}`);
+  },
 };
+
+export interface FilePreviewData {
+  file_id: string;
+  filename: string;
+  file_type: string;
+  file_size: number;
+  local_path: string;
+  mime_type?: string | null;
+  updated_at?: string | null;
+  page_count?: number | null;
+  text: string;
+  image_data_url?: string | null;
+}
+
+export interface ClipboardRecord {
+  id: string;
+  kind: 'text' | 'link' | 'image';
+  title?: string | null;
+  tags?: string | null;
+  content_text?: string | null;
+  image_b64?: string | null;
+  char_count: number;
+  image_width?: number | null;
+  image_height?: number | null;
+  source_app?: string | null;
+  pinned: boolean;
+  saved: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ClipboardListResponse {
+  items: ClipboardRecord[];
+  total: number;
+  total_stored: number;
+}
+
+export interface AIChatResponse {
+  answer: string;
+  provider: string;
+  model: string;
+  local_sources: Array<{ filename: string; local_path: string; file_type: string; snippet: string }>;
+  web_sources: Array<{ title: string; url: string; domain: string }>;
+  error?: string | null;
+}
 
 export interface IndexRootInfo {
   id: string;

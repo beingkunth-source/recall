@@ -1,4 +1,4 @@
-import { Image as ImageIcon, FileText, StickyNote, File, ExternalLink, Eye, MoreHorizontal } from 'lucide-react';
+import { Image as ImageIcon, FileText, StickyNote, File, ExternalLink, Eye, MoreHorizontal, AppWindow } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 
 interface FileCardProps {
@@ -21,6 +21,8 @@ function getFileIcon(fileType: string) {
       return <FileText size={19} className="text-rose-500" />;
     case 'note':
       return <StickyNote size={19} className="text-amber-500" />;
+    case 'app':
+      return <AppWindow size={19} className="text-blue-600" />;
     default:
       return <File size={19} className="text-slate-500" />;
   }
@@ -68,7 +70,7 @@ function FileCard({
   return (
     <div
       style={style}
-      className={`w-full bg-white/75 backdrop-blur-md border border-white/85 rounded-2xl p-3 flex items-center justify-between shadow-sm hover:bg-white/90 hover:shadow-md transition-all duration-200 group ${className}`}
+      className={`w-full bg-white border border-slate-200/90 rounded-2xl p-3 flex items-center justify-between shadow-sm hover:border-slate-300 hover:shadow-md transition-all duration-200 group ${className}`}
     >
       {/* Left File Information */}
       <div className="flex items-center gap-3.5 min-w-0 flex-1">
@@ -89,9 +91,13 @@ function FileCard({
             <StatusBadge status={status} />
           </div>
           <div className="flex items-center gap-2 text-[11.5px] text-slate-400 font-medium">
-            <span>{formatFileSize(fileSize)}</span>
-            <span>·</span>
-            <span>{formatDate(date)}</span>
+            <span>{fileType === 'app' ? 'Windows Application' : formatFileSize(fileSize)}</span>
+            {date && (
+              <>
+                <span>·</span>
+                <span>{formatDate(date)}</span>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -103,23 +109,25 @@ function FileCard({
             <button
               type="button"
               onClick={() => void openLocalPath(filePath)}
-              title="Preview / Open"
+              title={fileType === 'app' ? 'Launch application' : 'Preview / Open'}
               className="w-8 h-8 rounded-lg hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition-colors"
             >
               <Eye size={16} />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (filePath && window.recall?.shell?.showItemInFolder) {
-                  void window.recall.shell.showItemInFolder(filePath);
-                }
-              }}
-              title="Open folder location"
-              className="w-8 h-8 rounded-lg hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition-colors"
-            >
-              <ExternalLink size={16} />
-            </button>
+            {filePath && !filePath.startsWith('app://') && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (filePath && window.recall?.shell?.showItemInFolder) {
+                    void window.recall.shell.showItemInFolder(filePath);
+                  }
+                }}
+                title="Open folder location"
+                className="w-8 h-8 rounded-lg hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition-colors"
+              >
+                <ExternalLink size={16} />
+              </button>
+            )}
           </>
         )}
         <button

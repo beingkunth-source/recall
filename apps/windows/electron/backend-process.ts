@@ -1,17 +1,66 @@
 import { app } from 'electron';
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
+import nodeNet from 'node:net';
 import path from 'node:path';
 import { net } from 'electron';
 
-const HEALTH_URL = 'http://127.0.0.1:8000/health';
+const DEFAULT_PORT = 8000;
 
-let child: ChildProcessWithoutNullStreams | null = null;
+let activePort = DEFAULT_PORT;
+let child: ChildProcess | null = null;
 let startedByUs = false;
 let starting = false;
 let restartAttempts = 0;
 let restartTimer: NodeJS.Timeout | null = null;
 let allowRestart = true;
+let portResolutionPromise: Promise<number> | null = null;
+
+export function getBackendBaseUrl(): string {
+  return `http://127.0.0.1:${activePort}`;
+}
+
+export async function resolveBackendBaseUrl(): Promise<string> {
+  if (portResolutionPromise) {
+    await portResolutionPromise;
+  }
+  return `http://127.0.0.1:${activePort}`;
+}
+
+function getHealthUrl(port = activePort): string {
+  return `http://127.0.0.1:${port}/health`;
+}
+
+function isPortBindable(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const server = nodeNet.createServer();
+    server.unref();
+    server.once('error', () => {
+      resolve(false);
+    });
+    server.once('listening', () => {
+      server.close(() => resolve(true));
+    });
+    server.listen(port, '127.0.0.1');
+  });
+}
+
+async function pickAvailablePort(preferred = DEFAULT_PORT): Promise<number> {
+  for (let p = preferred; p < preferred + 25; p++) {
+    if (await isPortBindable(p)) return p;
+  }
+  return new Promise((resolve) => {
+    const server = nodeNet.createServer();
+    server.unref();
+    server.once('error', () => resolve(preferred));
+    server.once('listening', () => {
+      const addr = server.address();
+      const chosen = typeof addr === 'object' && addr ? addr.port : preferred;
+      server.close(() => resolve(chosen));
+    });
+    server.listen(0, '127.0.0.1');
+  });
+}
 
 function dataDir(): string {
   const dir = app.getPath('userData');
@@ -84,15 +133,21 @@ function pythonBackendCandidates(): { cmd: string; args: string[]; cwd: string }
   return out;
 }
 
-function backendExeCandidates(): { exe: string; cwd: string }[] {
+function backendExeCandidates(): { exe: string; cwd: string; args?: string[] }[] {
+  const serverName = process.platform === 'win32' ? 'recall-server.exe' : 'recall-server';
   const resources = process.resourcesPath;
   const localResources = path.join(process.cwd(), 'resources', 'backend');
   const pairs = [
     // Packaged onedir distribution
     {
-      exe: path.join(resources, 'backend', 'recall-server', 'recall-server.exe'),
+      exe: path.join(resources, 'backend', 'recall-server', serverName),
       cwd: path.join(resources, 'backend', 'recall-server'),
     },
+    ...(process.platform === 'win32' ? [{
+      exe: path.join(resources, 'backend', 'recall-server', 'python.exe'),
+      cwd: path.join(resources, 'backend', 'recall-server'),
+      args: ['backend_entry.py'],
+    }] : []),
     // Packaged single-file distribution
     {
       exe: path.join(resources, 'backend', 'recall-server.exe'),
@@ -100,7 +155,7 @@ function backendExeCandidates(): { exe: string; cwd: string }[] {
     },
     // Local development compiled directory
     {
-      exe: path.join(localResources, 'recall-server', 'recall-server.exe'),
+      exe: path.join(localResources, 'recall-server', serverName),
       cwd: path.join(localResources, 'recall-server'),
     },
     // Local development standalone
@@ -113,10 +168,10 @@ function backendExeCandidates(): { exe: string; cwd: string }[] {
   return pairs.filter((p) => fs.existsSync(p.exe));
 }
 
-export async function isBackendHealthy(timeoutMs = 80): Promise<boolean> {
+export async function isBackendHealthy(timeoutMs = 150, port = activePort): Promise<boolean> {
   return new Promise((resolve) => {
     try {
-      const request = net.request({ method: 'GET', url: HEALTH_URL });
+      const request = net.request({ method: 'GET', url: getHealthUrl(port) });
       const timer = setTimeout(() => {
         try {
           request.abort();
@@ -158,27 +213,31 @@ function scheduleRestart(reason: string): void {
         return;
       }
       child = null;
-      spawnBackend();
+      activePort = await pickAvailablePort(DEFAULT_PORT);
+      spawnBackend(activePort);
     })();
   }, delay);
 }
 
 function findBundledTesseract(): string | undefined {
   const candidates = [
-    path.join(process.resourcesPath, 'bin', 'tesseract', 'tesseract.exe'),
+    path.join(process.resourcesPath, 'bin', 'tesseract', process.platform === 'win32' ? 'tesseract.exe' : 'tesseract'),
     path.join(process.cwd(), 'bin', 'tesseract', 'tesseract.exe'),
     path.join(process.cwd(), 'resources', 'bin', 'tesseract', 'tesseract.exe'),
   ];
   return candidates.find((c) => fs.existsSync(c));
 }
 
-function spawnBackend(): void {
+function spawnBackend(port = activePort): void {
   if (child) return;
 
+  activePort = port;
   const tesseractPath = findBundledTesseract();
   const extraEnv: Record<string, string> = {
+    RECALL_SETTINGS_PATH: path.join(dataDir(), 'settings.json'),
+    RECALL_PARENT_PIPE: '1',
     RECALL_HOST: '127.0.0.1',
-    RECALL_PORT: '8000',
+    RECALL_PORT: String(port),
   };
   if (tesseractPath) {
     extraEnv.TESSERACT_PATH = tesseractPath;
@@ -186,17 +245,23 @@ function spawnBackend(): void {
 
   const packaged = backendExeCandidates()[0];
   if (packaged) {
-    logLaunch(`Starting packaged backend: ${packaged.exe}`);
+    logLaunch(`Starting packaged backend on 127.0.0.1:${port}: ${packaged.exe}`);
     const outLog = fs.openSync(backendLogPath(), 'a');
-    const proc = spawn(packaged.exe, [], {
+    const proc = spawn(packaged.exe, packaged.args ?? [], {
       cwd: packaged.cwd,
       env: {
         ...process.env,
         ...extraEnv,
       },
-      stdio: ['ignore', outLog, outLog],
+      stdio: ['pipe', outLog, outLog],
       windowsHide: true,
       detached: false,
+    });
+    fs.closeSync(outLog);
+    proc.on('error', (error) => {
+      logLaunch(error.message);
+      if (child === proc) child = null;
+      scheduleRestart(error.message);
     });
     child = proc;
     startedByUs = true;
@@ -208,9 +273,9 @@ function spawnBackend(): void {
     return;
   }
 
-  const py = pythonBackendCandidates()[0];
+  const py = app.isPackaged ? undefined : pythonBackendCandidates()[0];
   if (py) {
-    logLaunch(`Starting Python backend: ${py.cmd} (${py.cwd})`);
+    logLaunch(`Starting Python backend on 127.0.0.1:${port}: ${py.cmd} (${py.cwd})`);
     const outLog = fs.openSync(backendLogPath(), 'a');
     const proc = spawn(py.cmd, py.args, {
       cwd: py.cwd,
@@ -219,8 +284,14 @@ function spawnBackend(): void {
         ...extraEnv,
         PYTHONUNBUFFERED: '1',
       },
-      stdio: ['ignore', outLog, outLog],
+      stdio: ['pipe', outLog, outLog],
       windowsHide: true,
+    });
+    fs.closeSync(outLog);
+    proc.on('error', (error) => {
+      logLaunch(error.message);
+      if (child === proc) child = null;
+      scheduleRestart(error.message);
     });
     child = proc;
     startedByUs = true;
@@ -240,15 +311,22 @@ export function startBackendInBackground(): void {
   if (starting) return;
   starting = true;
   allowRestart = true;
-  void (async () => {
+  portResolutionPromise = (async () => {
     try {
-      if (await isBackendHealthy()) {
+      if (!app.isPackaged && await isBackendHealthy(200, DEFAULT_PORT)) {
+        activePort = DEFAULT_PORT;
         startedByUs = false;
         restartAttempts = 0;
-        logLaunch('Backend already healthy');
-        return;
+        logLaunch('Backend already healthy on 127.0.0.1:8000');
+        return DEFAULT_PORT;
       }
-      spawnBackend();
+      const port = await pickAvailablePort(DEFAULT_PORT);
+      if (port !== DEFAULT_PORT) {
+        logLaunch(`Port ${DEFAULT_PORT} is unavailable; using fallback port ${port}`);
+      }
+      spawnBackend(port);
+      if (!(await waitForBackend(30000))) logLaunch("Backend readiness timed out");
+      return port;
     } finally {
       starting = false;
     }
@@ -275,14 +353,7 @@ export function stopBackend(): void {
   }
   if (!startedByUs || !child) return;
   try {
-    if (process.platform === 'win32' && child.pid) {
-      spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
-        windowsHide: true,
-        stdio: 'ignore',
-      });
-    } else {
-      child.kill('SIGTERM');
-    }
+    child.stdin?.end();
   } catch {
     /* ignore */
   }

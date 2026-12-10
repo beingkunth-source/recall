@@ -71,3 +71,5 @@ htmlcov/
 
 # Build artifacts
 *.spec
+
+apps/windows/resources/bin/

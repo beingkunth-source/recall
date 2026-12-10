@@ -19,6 +19,13 @@ interface RecallAppSettings {
   ollamaModel: string;
   apiKey: string;
   apiModel: string;
+  clipboardEnabled?: boolean;
+  clipboardCaptureImages?: boolean;
+  clipboardPaused?: boolean;
+  mcpEnabled?: boolean;
+  mcpPort?: number;
+  mcpAuth?: boolean;
+  mcpToken?: string;
 }
 
 declare global {
@@ -31,6 +38,8 @@ declare global {
         chrome: string;
       };
       api: {
+        request?: (endpoint: string, method: string, body?: string, timeoutMs?: number) => Promise<{ status: number; text: string }>;
+        getBaseUrl?: () => Promise<string>;
         getHealth: () => Promise<unknown>;
         getFiles: (params?: Record<string, string>) => Promise<unknown>;
         createFile: (data: unknown) => Promise<unknown>;
@@ -66,6 +75,34 @@ declare global {
       settings: {
         get: () => Promise<RecallAppSettings>;
         update: (partial: Partial<RecallAppSettings>) => Promise<RecallAppSettings>;
+      };
+      events?: {
+        list: (date?: string) => Promise<Array<{
+          id: string;
+          title: string;
+          event_date: string;
+          event_time?: string | null;
+          notes?: string | null;
+        }>>;
+        create: (payload: {
+          title: string;
+          event_date: string;
+          event_time?: string;
+          notes?: string;
+        }) => Promise<{
+          id: string;
+          title: string;
+          event_date: string;
+          event_time?: string | null;
+          notes?: string | null;
+        }>;
+        delete: (id: string) => Promise<unknown>;
+      };
+      clipboard?: {
+        writeText: (text: string) => Promise<boolean>;
+        writeImage: (dataUrl: string) => Promise<boolean>;
+        skipNext: () => Promise<boolean>;
+        saveImage: (dataUrl: string, suggestedName?: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
       };
       app: {
         showMain: () => Promise<boolean>;

@@ -5,12 +5,8 @@ import { app, nativeImage } from 'electron';
 /** Resolve packaged or dev path to the Recall logo PNG. */
 export function getLogoPath(): string {
   const candidates = [
-    path.join(process.resourcesPath, 'assets', 'recall-logo.png'),
-    path.join(process.resourcesPath, 'assets/recall-logo.png'),
     path.join(app.getAppPath(), 'dist', 'recall-logo.png'),
-    path.join(app.getAppPath(), 'assets', 'recall-logo.png'),
     path.join(app.getAppPath(), 'public', 'recall-logo.png'),
-    path.join(process.cwd(), 'assets/recall-logo.png'),
     path.join(process.cwd(), 'public/recall-logo.png'),
   ];
   for (const candidate of candidates) {

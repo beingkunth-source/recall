@@ -2,11 +2,12 @@ import { BrowserWindow, screen, app } from 'electron';
 import path from 'node:path';
 import { resolvePreload } from '../preload-path';
 
-const WINDOW_WIDTH = 580;
-const WINDOW_HEIGHT = 450;
+const WINDOW_WIDTH = 700;
+const WINDOW_HEIGHT = 500;
 
 let quickSearchWindow: BrowserWindow | null = null;
 let blurCloseTimer: NodeJS.Timeout | null = null;
+let lastShownAt = 0;
 
 
 function positionOnActiveDisplay(win: BrowserWindow): void {
@@ -49,7 +50,8 @@ export function createQuickSearchWindow(): BrowserWindow {
     fullscreenable: false,
     skipTaskbar: true,
     alwaysOnTop: true,
-    hasShadow: true,
+    hasShadow: false,
+    thickFrame: false,
     backgroundColor: '#00000000',
     title: 'Recall Quick Search',
     webPreferences: {
@@ -68,6 +70,9 @@ export function createQuickSearchWindow(): BrowserWindow {
   loadQuickSearchContent(quickSearchWindow);
 
   quickSearchWindow.on('blur', () => {
+    if (Date.now() - lastShownAt < 250) {
+      return;
+    }
     // Slight delay so Enter/open-file click can complete before hide
     if (blurCloseTimer) clearTimeout(blurCloseTimer);
     blurCloseTimer = setTimeout(() => {
@@ -102,11 +107,16 @@ export function getQuickSearchWindow(): BrowserWindow | null {
 
 export function showQuickSearch(): void {
   const win = createQuickSearchWindow();
+  lastShownAt = Date.now();
   positionOnActiveDisplay(win);
+  if (win.isMinimized()) win.restore();
+  win.setAlwaysOnTop(true, 'screen-saver');
   if (!win.isVisible()) {
     win.show();
   }
+  win.moveTop();
   win.focus();
+  win.webContents.focus();
   win.webContents.send('quick-search:focus');
 }
 

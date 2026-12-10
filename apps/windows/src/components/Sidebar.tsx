@@ -8,6 +8,9 @@ import {
   FileText,
   StickyNote,
   Settings,
+  Clipboard as ClipboardIcon,
+  Sparkles,
+  Globe,
 } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api } from '@/services/api';
@@ -22,6 +25,9 @@ interface NavItem {
 const mainNavItems: NavItem[] = [
   { label: 'Dashboard', path: '/', icon: <LayoutDashboard size={19} /> },
   { label: 'Search', path: '/search', icon: <Search size={19} /> },
+  { label: 'Clipboard', path: '/clipboard', icon: <ClipboardIcon size={19} /> },
+  { label: 'AI Chat', path: '/ai', icon: <Sparkles size={19} /> },
+  { label: 'Web', path: '/web', icon: <Globe size={19} /> },
   { label: 'All Files', path: '/files', icon: <FolderOpen size={19} /> },
   { label: 'Images', path: '/images', icon: <Image size={19} /> },
   { label: 'PDFs', path: '/pdfs', icon: <FileText size={19} /> },
@@ -45,7 +51,7 @@ function Sidebar() {
   }, [connected, refetch]);
 
   return (
-    <aside className="w-56 h-full bg-white/45 backdrop-blur-2xl flex flex-col flex-shrink-0 border-r border-white/40 relative z-10">
+    <aside className="w-56 h-full bg-white flex flex-col flex-shrink-0 border-r border-slate-200/90 relative z-10">
       {/* Brand Header */}
       <div className="flex items-center gap-3 px-5 py-5">
         <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 text-white font-extrabold flex items-center justify-center shadow-md shadow-red-500/30 text-base">
@@ -64,10 +70,10 @@ function Sidebar() {
             to={item.path}
             end={item.path === '/'}
             className={({ isActive }) =>
-              `flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-[13.5px] font-medium transition-all duration-200 ${
+              `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-all duration-150 ${
                 isActive
-                  ? 'bg-white/85 text-slate-900 font-semibold border border-red-400/50 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/40'
+                  ? 'bg-slate-100 text-slate-900 font-semibold border border-slate-200/80 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
               }`
             }
           >
@@ -91,7 +97,7 @@ function Sidebar() {
       {/* Bottom Status & Settings */}
       <div className="px-3 pb-4 flex flex-col gap-2">
         {/* Engine Running with Sparkline */}
-        <div className="mx-1 mb-1 px-3 py-2 rounded-2xl bg-white/70 backdrop-blur-md border border-white/80 flex items-center justify-between shadow-sm">
+        <div className="mx-1 mb-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/90 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span
               className={`w-2 h-2 rounded-full ${
@@ -122,10 +128,10 @@ function Sidebar() {
             key={item.path}
             to={item.path}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-[13.5px] font-medium transition-all duration-200 ${
+              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-all duration-150 ${
                 isActive
-                  ? 'bg-white/85 text-slate-900 font-semibold border border-red-400/50 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/40'
+                  ? 'bg-slate-100 text-slate-900 font-semibold border border-slate-200/80 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
               }`
             }
           >
