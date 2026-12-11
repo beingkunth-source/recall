@@ -29,7 +29,7 @@ const DEFAULTS: RecallAppSettings = {
   ollamaEndpoint: 'http://127.0.0.1:11434',
   ollamaModel: 'llama3.2',
   apiKey: '',
-  apiModel: 'gpt-4o-mini',
+  apiModel: '',
   clipboardEnabled: true,
   clipboardCaptureImages: true,
   clipboardPaused: false,
@@ -61,7 +61,8 @@ export function loadSettings(): RecallAppSettings {
 }
 
 export function saveSettings(partial: Partial<RecallAppSettings>): RecallAppSettings {
-  const next = { ...loadSettings(), ...partial };
+  const updates = Object.fromEntries(Object.entries(partial).filter(([, value]) => value !== undefined));
+  const next = { ...loadSettings(), ...updates };
   if (!next.mcpToken) {
     next.mcpToken = crypto.randomBytes(24).toString('base64url');
   }
