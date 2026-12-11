@@ -1,9 +1,13 @@
 name: Build Recall installers
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/windows-v*']
 permissions:
   contents: read
 jobs:
   linux:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -68,3 +72,25 @@ jobs:
           name: Recall-Windows-x64
           path: apps/windows/release/Recall-Setup-*-x64.exe
           if-no-files-found: error
+
+  publish-windows:
+    if: github.event_name == 'push'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Recall-Windows-x64
+          path: installer
+      - name: Publish the tested Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./apps/windows/package.json').version")
+          test "$GITHUB_REF_NAME" = "release/windows-v$version"
+          installer="installer/Recall-Setup-$version-x64.exe"
+          test -s "$installer"
+          gh release create "v$version" "$installer" --target "$GITHUB_SHA" --title "Recall $version" --generate-notes

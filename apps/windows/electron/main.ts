@@ -349,17 +349,23 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    showMainWindow();
+  app.on('second-instance', (_event, argv) => {
+    if (argv.includes('--quick-search')) {
+      toggleQuickSearch();
+    } else {
+      showMainWindow();
+    }
   });
 }
 
 if (gotLock) app.whenReady().then(() => {
-  // Show UI immediately on first event-loop tick
-  createWindow();
-
   registerCoreIpc();
   registerQuickSearchIpc({ showMain: showMainWindow, openSettings });
+  if (process.argv.includes('--quick-search')) {
+    showQuickSearch();
+  } else {
+    createWindow();
+  }
   applyLaunchAtLoginFromSettings();
 
   const shortcutResult = registerQuickSearchShortcut(() => toggleQuickSearch());
