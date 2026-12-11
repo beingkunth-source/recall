@@ -1,12 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useRecentFiles } from '@/hooks/useRecentFiles';
+import { useState } from 'react';
 import { StickyNote, PenSquare, Calendar } from 'lucide-react';
-import { useApi } from '@/hooks/useApi';
 import { useLibraryActions } from '@/hooks/useLibraryActions';
-import { api } from '@/services/api';
 import { formatDate } from '@/components/FileCard';
 import StatusBadge from '@/components/StatusBadge';
 import CreateNoteModal from '@/components/CreateNoteModal';
-import type { FileRecord, PaginatedResponse } from '@/services/api';
 
 function Notes() {
   const [noteOpen, setNoteOpen] = useState(false);
@@ -16,12 +14,7 @@ function Notes() {
     loading,
     error,
     refetch,
-  } = useApi<PaginatedResponse<FileRecord>>(
-    useCallback(
-      () => api.getFiles({ file_type: 'note', page_size: '50', sort: 'created_at', order: 'desc' }),
-      []
-    )
-  );
+  } = useRecentFiles('note');
 
   const { busy, createNote } = useLibraryActions(refetch);
 
@@ -79,7 +72,7 @@ function Notes() {
 
       {!loading && !error && files && files.items.length > 0 && (
         <div className="space-y-3">
-          {files.items.map((file: FileRecord) => (
+          {files.items.map((file) => (
             <div
               key={file.id}
               className="liquid-card p-5 rounded-2xl group transition-all duration-200 hover:scale-[1.01]"

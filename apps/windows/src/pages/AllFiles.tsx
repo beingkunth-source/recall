@@ -1,12 +1,9 @@
-import { useCallback } from 'react';
+import { useRecentFiles } from '@/hooks/useRecentFiles';
 import { FolderOpen, Plus } from 'lucide-react';
-import { useApi } from '@/hooks/useApi';
 import { useLibraryActions } from '@/hooks/useLibraryActions';
-import { api } from '@/services/api';
 import { formatFileSize, formatDate, openLocalPath } from '@/components/FileCard';
 import StatusBadge from '@/components/StatusBadge';
 import DropZone from '@/components/DropZone';
-import type { FileRecord, PaginatedResponse } from '@/services/api';
 
 function getFileTypeLabel(fileType: string): string {
   switch (fileType) {
@@ -27,12 +24,7 @@ function AllFiles() {
     loading,
     error,
     refetch,
-  } = useApi<PaginatedResponse<FileRecord>>(
-    useCallback(
-      () => api.getFiles({ page_size: '50', sort: 'created_at', order: 'desc' }),
-      []
-    )
-  );
+  } = useRecentFiles();
 
   const { busy, addFilesViaDialog, addDroppedFiles } = useLibraryActions(refetch);
 
@@ -118,7 +110,7 @@ function AllFiles() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {files.items.map((file: FileRecord) => (
+                {files.items.map((file) => (
                   <tr
                     key={file.id}
                     onClick={() => void openLocalPath(file.file_path)}

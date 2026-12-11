@@ -1,12 +1,9 @@
-import { useCallback } from 'react';
+import { useRecentFiles } from '@/hooks/useRecentFiles';
 import { Image as ImageIcon, Calendar, Plus } from 'lucide-react';
-import { useApi } from '@/hooks/useApi';
 import { useLibraryActions } from '@/hooks/useLibraryActions';
-import { api } from '@/services/api';
 import { formatDate, formatFileSize, openLocalPath } from '@/components/FileCard';
 import StatusBadge from '@/components/StatusBadge';
 import DropZone from '@/components/DropZone';
-import type { FileRecord, PaginatedResponse } from '@/services/api';
 
 function Images() {
   const {
@@ -14,12 +11,7 @@ function Images() {
     loading,
     error,
     refetch,
-  } = useApi<PaginatedResponse<FileRecord>>(
-    useCallback(
-      () => api.getFiles({ file_type: 'image', page_size: '50', sort: 'created_at', order: 'desc' }),
-      []
-    )
-  );
+  } = useRecentFiles('image');
 
   const { busy, addFilesViaDialog, addDroppedFiles } = useLibraryActions(refetch);
 
@@ -93,7 +85,7 @@ function Images() {
         {/* Grid of image cards */}
         {!loading && !error && files && files.items.length > 0 && (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {files.items.map((file: FileRecord) => (
+            {files.items.map((file) => (
               <button
                 type="button"
                 key={file.id}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -40,7 +40,7 @@ const bottomNavItems: NavItem[] = [
 
 function Sidebar() {
   const { data: health, refetch } = useApi<HealthResponse>(
-    useCallback(() => api.getHealth(), [])
+    api.getHealth
   );
   const connected = health?.status === 'healthy' || health?.status === 'ok';
 

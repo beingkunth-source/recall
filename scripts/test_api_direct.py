@@ -16,7 +16,7 @@ def log(msg):
     print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
 
 from fastapi import BackgroundTasks
-from backend.app.database.connection import init_db, SessionLocal, check_db_connection
+from backend.app.database.connection import init_db, SessionLocal
 from backend.app.api.v1.endpoints.health import health_check
 from backend.app.api.v1.endpoints.files import list_files, create_file_record
 from backend.app.api.v1.endpoints.search import search

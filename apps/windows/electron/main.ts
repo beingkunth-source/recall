@@ -186,9 +186,9 @@ async function makeRequest(
           resolve(responseData);
         }
       });
-      response.on('error', (error) => reject(error));
+      response.on('error', reject);
     });
-    request.on('error', (error) => reject(error));
+    request.on('error', reject);
     if (body) request.write(JSON.stringify(body));
     request.end();
   });

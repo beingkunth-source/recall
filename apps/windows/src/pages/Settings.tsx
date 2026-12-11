@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 const recallLogo = './recall-logo.png';
 import {
   Settings as SettingsIcon,
@@ -91,17 +91,17 @@ function Settings() {
   const [mcpUrl, setMcpUrl] = useState('http://127.0.0.1:8790/mcp');
 
   const { data: health } = useApi<HealthResponse>(
-    useCallback(() => api.getHealth(), [])
+    api.getHealth
   );
 
   const { data: stats } = useApi<StatsResponse>(
-    useCallback(() => api.getStats(), [])
+    api.getStats
   );
 
   const {
     data: indexing,
     refetch: refetchIndexing,
-  } = useApi<IndexingStatus>(useCallback(() => api.getIndexingStatus(), []));
+  } = useApi<IndexingStatus>(api.getIndexingStatus);
 
   useEffect(() => {
     void (async () => {

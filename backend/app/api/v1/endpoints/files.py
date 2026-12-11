@@ -62,11 +62,9 @@ async def create_file_record(
         logger.exception("Failed to create file record")
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    inline_content = getattr(db_file, "_inline_content", None) or file_data.content
-
     # Kick off extraction in the background with independent session
     background_tasks.add_task(
-        process_file_background, db_file.id, inline_content
+        process_file_background, db_file.id, file_data.content
     )
 
     return FileResponse.model_validate(db_file)
@@ -98,7 +96,8 @@ async def get_file_preview(
         try:
             if os.path.getsize(db_file.local_path) <= 4 * 1024 * 1024:
                 mime = db_file.mime_type or "image/png"
-                raw = open(db_file.local_path, "rb").read()
+                with open(db_file.local_path, "rb") as image:
+                    raw = image.read()
                 b64 = base64.b64encode(raw).decode("ascii")
                 image_data_url = f"data:{mime};base64,{b64}"
         except OSError:

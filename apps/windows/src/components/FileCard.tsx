@@ -7,7 +7,6 @@ interface FileCardProps {
   fileSize: number;
   date: string;
   status: 'pending' | 'processing' | 'completed' | 'failed';
-  snippet?: string;
   filePath?: string;
   className?: string;
   style?: React.CSSProperties;
@@ -60,7 +59,6 @@ function FileCard({
   fileSize,
   date,
   status,
-  snippet,
   filePath,
   className = '',
   style,
@@ -143,4 +141,4 @@ function FileCard({
 }
 
 export default FileCard;
-export { formatFileSize, formatDate, getFileIcon };
+export { formatFileSize, formatDate };

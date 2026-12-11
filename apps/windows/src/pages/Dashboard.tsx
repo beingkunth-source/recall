@@ -1,3 +1,4 @@
+import { useRecentFiles } from '@/hooks/useRecentFiles';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -21,7 +22,7 @@ import CreateNoteModal from '@/components/CreateNoteModal';
 import { useApi } from '@/hooks/useApi';
 import { useLibraryActions } from '@/hooks/useLibraryActions';
 import { api } from '@/services/api';
-import type { StatsResponse, FileRecord, PaginatedResponse, IndexingStatus } from '@/services/api';
+import type { StatsResponse, IndexingStatus } from '@/services/api';
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -32,21 +33,19 @@ function Dashboard() {
     loading: statsLoading,
     error: statsError,
     refetch: refetchStats,
-  } = useApi<StatsResponse>(useCallback(() => api.getStats(), []));
+  } = useApi<StatsResponse>(api.getStats);
 
   const {
     data: recentFiles,
     loading: filesLoading,
     error: filesError,
     refetch: refetchFiles,
-  } = useApi<PaginatedResponse<FileRecord>>(
-    useCallback(() => api.getFiles({ page_size: '6', sort: 'created_at', order: 'desc' }), [])
-  );
+  } = useRecentFiles(undefined, 6);
 
   const {
     data: indexing,
     refetch: refetchIndexing,
-  } = useApi<IndexingStatus>(useCallback(() => api.getIndexingStatus(), []));
+  } = useApi<IndexingStatus>(api.getIndexingStatus);
 
   const refresh = useCallback(() => {
     refetchStats();

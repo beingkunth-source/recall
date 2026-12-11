@@ -40,7 +40,6 @@ def create_file(db: Session, file_data: FileCreate) -> File:
     Persist a new File record.
 
     Computes the SHA-256 hash when the file exists on disk.
-    Optional inline content (notes) is attached for background indexing.
     """
     sha256 = _compute_sha256(file_data.local_path)
 
@@ -58,10 +57,6 @@ def create_file(db: Session, file_data: FileCreate) -> File:
     db.add(db_file)
     db.commit()
     db.refresh(db_file)
-
-    # Stash note body on the instance for process_file (not a DB column).
-    if file_data.content:
-        setattr(db_file, "_inline_content", file_data.content)
 
     logger.info("Created file record %s for %s", db_file.id, db_file.filename)
     return db_file

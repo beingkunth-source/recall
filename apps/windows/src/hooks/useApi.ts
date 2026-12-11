@@ -8,8 +8,7 @@ interface UseApiResult<T> {
 }
 
 export function useApi<T>(
-  fetcher: () => Promise<T>,
-  deps: unknown[] = []
+  fetcher: () => Promise<T>
 ): UseApiResult<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -44,8 +43,7 @@ export function useApi<T>(
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshKey, ...deps]);
+  }, [fetcher, refreshKey]);
 
   return { data, loading, error, refetch };
 }

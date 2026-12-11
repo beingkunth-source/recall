@@ -83,8 +83,7 @@ function Search() {
         params.file_type = activeFilter;
       }
       return api.search(query, params);
-    }, [query, activeFilter]),
-    [query, activeFilter]
+    }, [query, activeFilter])
   );
 
   useEffect(() => {
@@ -293,7 +292,6 @@ function Search() {
                     fileSize={result.file.file_size}
                     date={result.file.created_at}
                     status={result.file.status}
-                    snippet={result.snippet}
                     filePath={result.file.file_path}
                     className="liquid-card-stagger"
                     style={{ animationDelay: `${Math.min(index, 8) * 30}ms` }}

@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.indexing.fts import fts_search
@@ -35,6 +36,44 @@ class RankedHit:
     local_path: str
     score: float
     updated_at: Optional[str] = None
+
+
+def _latest_content(db: Session, files: list[File]) -> dict[str, ExtractedContent]:
+    """Load just the newest extracted row for each requested file."""
+    if not files:
+        return {}
+    newest_id = (
+        select(ExtractedContent.id)
+        .where(ExtractedContent.file_id == File.id)
+        .order_by(ExtractedContent.extracted_at.desc(), ExtractedContent.id)
+        .limit(1)
+        .correlate(File)
+        .scalar_subquery()
+    )
+    ids = select(newest_id).select_from(File).where(File.id.in_([f.id for f in files]))
+    rows = db.scalars(select(ExtractedContent).where(ExtractedContent.id.in_(ids)))
+    return {row.file_id: row for row in rows}
+
+
+def recent_file_hits(db: Session, files: list[File]) -> list[RankedHit]:
+    previews = _latest_content(db, files)
+    hits = []
+    for f in files:
+        ec = previews.get(f.id)
+        hits.append(RankedHit(
+            file_id=f.id,
+            filename=f.filename,
+            file_type=f.file_type,
+            content_snippet=ec.content_text[:200].replace("\n", " ").strip()
+            if ec and ec.content_text else f.filename,
+            content_type=ec.content_type if ec else "filename",
+            page_number=ec.page_number if ec else None,
+            confidence=ec.confidence if ec else None,
+            local_path=f.local_path,
+            score=80.0,
+            updated_at=f.updated_at.isoformat() if f.updated_at else None,
+        ))
+    return hits
 
 
 def _make_snippet(text: str, query: str, max_len: int = SNIPPET_MAX_LEN) -> str:
@@ -139,34 +178,14 @@ def quick_search(
         if file_type:
             q_files = q_files.filter(File.file_type == file_type)
         candidates = q_files.limit(500).all()
-        hits_only: list[RankedHit] = []
+        matches = []
         for f in candidates:
-            if not matches_filters(f.filename, f.file_size, f.updated_at, filters):
-                continue
-            ec = (
-                db.query(ExtractedContent)
-                .filter(ExtractedContent.file_id == f.id)
-                .order_by(ExtractedContent.extracted_at.desc())
-                .first()
-            )
-            snip = (ec.content_text[:200].replace("\n", " ").strip() if ec and ec.content_text else f.filename)
-            hits_only.append(
-                RankedHit(
-                    file_id=f.id,
-                    filename=f.filename,
-                    file_type=f.file_type,
-                    content_snippet=snip,
-                    content_type=ec.content_type if ec else "filename",
-                    page_number=ec.page_number if ec else None,
-                    confidence=ec.confidence if ec else None,
-                    local_path=f.local_path,
-                    score=80.0,
-                    updated_at=f.updated_at.isoformat() if f.updated_at else None,
-                )
-            )
-            if len(hits_only) >= limit:
-                break
-        return hits_only, len(hits_only)
+            if matches_filters(f.filename, f.file_size, f.updated_at, filters):
+                matches.append(f)
+                if len(matches) == limit:
+                    break
+        hits = recent_file_hits(db, matches)
+        return hits, len(hits)
 
     if not query:
         return [], 0
@@ -245,6 +264,7 @@ def quick_search(
 
     best: dict[str, RankedHit] = {}
 
+    previews = _latest_content(db, filename_rows)
     for f in filename_rows:
         if not matches_filters(f.filename, f.file_size, f.updated_at, filters):
             continue
@@ -252,12 +272,7 @@ def quick_search(
         if score <= 0:
             continue
         # Prefer a short content preview if available
-        ec = (
-            db.query(ExtractedContent)
-            .filter(ExtractedContent.file_id == f.id)
-            .order_by(ExtractedContent.extracted_at.desc())
-            .first()
-        )
+        ec = previews.get(f.id)
         snippet = ""
         content_type = "filename"
         page_number = None

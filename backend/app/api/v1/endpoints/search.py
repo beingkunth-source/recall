@@ -14,10 +14,10 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from backend.app.database.connection import get_db
-from backend.app.models.file import ClipboardItem, ExtractedContent, File
+from backend.app.models.file import ClipboardItem, File
 from backend.app.schemas.file import SearchResponse, SearchResult
 from backend.app.services.local_ai_service import parse_user_intent, safe_calculate
-from backend.app.services.search_service import quick_search
+from backend.app.services.search_service import quick_search, recent_file_hits
 from backend.app.services.smart_search.apps_provider import search_apps
 from backend.app.services.smart_search.date_provider import build_date_payload
 from backend.app.services.smart_search.intent import detect_intent
@@ -43,41 +43,14 @@ async def search(
     """Search filenames and extracted content with relevance ranking."""
     started = time.perf_counter()
     limit = min(max(limit, 1), 100)
-    results: list[SearchResult] = []
     app_hits: list[SearchResult] = []
     if file_type in (None, "app"):
         for a in search_apps(q, limit=10, min_score=75.0):
-            app_hits.append(
-                SearchResult(
-                    file_id=a["file_id"],
-                    filename=a["filename"],
-                    file_type="app",
-                    content_snippet=a["content_snippet"],
-                    content_type="app",
-                    page_number=None,
-                    confidence=1.0,
-                    local_path=a["local_path"],
-                    score=a["score"],
-                    updated_at=None,
-                )
-            )
+            app_hits.append(SearchResult(**a, confidence=1.0))
 
     if file_type in (None, "settings"):
         for s_item in search_windows_settings(q, explicit=(file_type == "settings"), limit=8):
-            app_hits.append(
-                SearchResult(
-                    file_id=s_item["file_id"],
-                    filename=s_item["filename"],
-                    file_type="settings",
-                    content_snippet=s_item["content_snippet"],
-                    content_type="settings",
-                    page_number=None,
-                    confidence=1.0,
-                    local_path=s_item["local_path"],
-                    score=s_item["score"],
-                    updated_at=None,
-                )
-            )
+            app_hits.append(SearchResult(**s_item, confidence=1.0))
 
     if file_type == "app":
         page = app_hits[skip : skip + limit]
@@ -85,21 +58,7 @@ async def search(
         return SearchResponse(results=page, total=len(app_hits), query=q, took_ms=round(took_ms, 2))
 
     hits, total = quick_search(db, q, file_type=file_type, limit=skip + limit)
-    for h in hits:
-        results.append(
-            SearchResult(
-                file_id=h.file_id,
-                filename=h.filename,
-                file_type=h.file_type,
-                content_snippet=h.content_snippet,
-                content_type=h.content_type,
-                page_number=h.page_number,
-                confidence=h.confidence,
-                local_path=h.local_path,
-                score=h.score,
-                updated_at=h.updated_at,
-            )
-        )
+    results = [SearchResult.model_validate(hit, from_attributes=True) for hit in hits]
 
     combined = sorted(app_hits + results, key=lambda r: r.score, reverse=True)
     page = combined[skip : skip + limit]
@@ -116,30 +75,7 @@ def _list_recent_by_type(db: Session, file_type: str, limit: int) -> list[Search
         .limit(limit)
         .all()
     )
-    out: list[SearchResult] = []
-    for f in rows:
-        ec = (
-            db.query(ExtractedContent)
-            .filter(ExtractedContent.file_id == f.id)
-            .order_by(ExtractedContent.extracted_at.desc())
-            .first()
-        )
-        snip = (ec.content_text[:200].replace("\n", " ").strip() if ec and ec.content_text else f.filename)
-        out.append(
-            SearchResult(
-                file_id=f.id,
-                filename=f.filename,
-                file_type=f.file_type,
-                content_snippet=snip,
-                content_type=ec.content_type if ec else "filename",
-                page_number=ec.page_number if ec else None,
-                confidence=ec.confidence if ec else None,
-                local_path=f.local_path,
-                score=80.0,
-                updated_at=f.updated_at.isoformat() if f.updated_at else None,
-            )
-        )
-    return out
+    return [SearchResult.model_validate(hit, from_attributes=True) for hit in recent_file_hits(db, rows)]
 
 
 @router.get("/quick", response_model=SearchResponse)
@@ -362,20 +298,7 @@ async def search_quick(
     if detected.intent == "APPS":
         app_rows = search_apps(detected.extracted_query, limit=limit, min_score=55.0)
         for a in app_rows:
-            results.append(
-                SearchResult(
-                    file_id=a["file_id"],
-                    filename=a["filename"],
-                    file_type="app",
-                    content_snippet=a["content_snippet"],
-                    content_type="app",
-                    page_number=None,
-                    confidence=1.0,
-                    local_path=a["local_path"],
-                    score=a["score"],
-                    updated_at=None,
-                )
-            )
+            results.append(SearchResult(**a, confidence=1.0))
         took_ms = (time.perf_counter() - started) * 1000
         return SearchResponse(
             results=results,
@@ -391,20 +314,7 @@ async def search_quick(
     if detected.intent == "SETTINGS":
         settings_rows = search_windows_settings(detected.extracted_query, explicit=True, limit=limit)
         for s_item in settings_rows:
-            results.append(
-                SearchResult(
-                    file_id=s_item["file_id"],
-                    filename=s_item["filename"],
-                    file_type="settings",
-                    content_snippet=s_item["content_snippet"],
-                    content_type="settings",
-                    page_number=None,
-                    confidence=1.0,
-                    local_path=s_item["local_path"],
-                    score=s_item["score"],
-                    updated_at=None,
-                )
-            )
+            results.append(SearchResult(**s_item, confidence=1.0))
         took_ms = (time.perf_counter() - started) * 1000
         return SearchResponse(
             results=results,
@@ -492,36 +402,10 @@ async def search_quick(
         app_hits: list[SearchResult] = []
         if filter_type in (None, "app"):
             for a in search_apps(actual_q if actual_q.strip() else q, limit=5, min_score=75.0):
-                app_hits.append(
-                    SearchResult(
-                        file_id=a["file_id"],
-                        filename=a["filename"],
-                        file_type="app",
-                        content_snippet=a["content_snippet"],
-                        content_type="app",
-                        page_number=None,
-                        confidence=1.0,
-                        local_path=a["local_path"],
-                        score=a["score"],
-                        updated_at=None,
-                    )
-                )
+                app_hits.append(SearchResult(**a, confidence=1.0))
         if filter_type in (None, "settings"):
             for s_item in search_windows_settings(actual_q if actual_q.strip() else q, explicit=False, limit=4):
-                app_hits.append(
-                    SearchResult(
-                        file_id=s_item["file_id"],
-                        filename=s_item["filename"],
-                        file_type="settings",
-                        content_snippet=s_item["content_snippet"],
-                        content_type="settings",
-                        page_number=None,
-                        confidence=1.0,
-                        local_path=s_item["local_path"],
-                        score=s_item["score"],
-                        updated_at=None,
-                    )
-                )
+                app_hits.append(SearchResult(**s_item, confidence=1.0))
 
         hits, total = quick_search(
             db,
@@ -530,18 +414,7 @@ async def search_quick(
             limit=limit,
         )
         file_results = [
-            SearchResult(
-                file_id=h.file_id,
-                filename=h.filename,
-                file_type=h.file_type,
-                content_snippet=h.content_snippet,
-                content_type=h.content_type,
-                page_number=h.page_number,
-                confidence=h.confidence,
-                local_path=h.local_path,
-                score=h.score,
-                updated_at=h.updated_at,
-            )
+            SearchResult.model_validate(h, from_attributes=True)
             for h in hits
         ]
         # Merge Windows apps + local files sorted by relevance score, deduplicating identical app .lnk names

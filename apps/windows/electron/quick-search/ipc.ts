@@ -60,7 +60,7 @@ async function backendRequest(method: string, endpoint: string, body?: unknown):
           reject(err);
         }
       });
-      response.on('error', (err) => {
+      response.on('error', (err: Error) => {
         clearTimeout(timer);
         reject(err);
       });

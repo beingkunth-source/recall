@@ -76,7 +76,6 @@ def fts_search(
     limit: int = 10,
     file_type: Optional[str] = None,
 ) -> list[dict]:
-    ensure_fts(db)
     match = _fts_query(query)
     sql = """
         SELECT file_id, filename, local_path, file_type, content,
