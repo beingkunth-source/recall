@@ -2,26 +2,61 @@ import { BrowserWindow, screen, app } from 'electron';
 import path from 'node:path';
 import { resolvePreload } from '../preload-path';
 
-const WINDOW_WIDTH = 700;
-const WINDOW_HEIGHT = 500;
+const BASE_WIDTH = 700;
+const MIN_HEIGHT = 82;
+const DEFAULT_HEIGHT = 240;
 
 let quickSearchWindow: BrowserWindow | null = null;
 let blurCloseTimer: NodeJS.Timeout | null = null;
 let lastShownAt = 0;
+let currentWidth = BASE_WIDTH;
+let currentHeight = DEFAULT_HEIGHT;
 
 
-function positionOnActiveDisplay(win: BrowserWindow): void {
+function computeBounds(width: number, height: number): Electron.Rectangle {
   const cursor = screen.getCursorScreenPoint();
   const display = screen.getDisplayNearestPoint(cursor);
-  const { x, y, width } = display.workArea;
-  const left = Math.round(x + (width - WINDOW_WIDTH) / 2);
-  const top = Math.round(y + Math.min(120, display.workArea.height * 0.12));
-  win.setBounds({
+  const { x, y, width: workW, height: workH } = display.workArea;
+  const clampedW = Math.max(460, Math.min(Math.round(width), Math.max(460, workW - 32)));
+  const maxH = Math.max(MIN_HEIGHT, Math.round(workH * 0.78));
+  const clampedH = Math.max(MIN_HEIGHT, Math.min(Math.round(height), maxH));
+  const left = Math.round(x + (workW - clampedW) / 2);
+  const preferredTop = Math.round(y + Math.min(110, workH * 0.11));
+  const top = Math.min(preferredTop, Math.max(y + 12, y + workH - clampedH - 16));
+  return {
     x: left,
     y: top,
-    width: WINDOW_WIDTH,
-    height: WINDOW_HEIGHT,
-  });
+    width: clampedW,
+    height: clampedH,
+  };
+}
+
+function positionOnActiveDisplay(win: BrowserWindow): void {
+  const bounds = computeBounds(currentWidth, currentHeight);
+  win.setResizable(true);
+  win.setBounds(bounds);
+  win.setResizable(false);
+}
+
+export function resizeQuickSearch(width?: number, height?: number): void {
+  const win = getQuickSearchWindow();
+  if (!win) return;
+  const targetW = typeof width === 'number' && Number.isFinite(width) ? width : currentWidth;
+  const targetH = typeof height === 'number' && Number.isFinite(height) ? height : currentHeight;
+  const bounds = computeBounds(targetW, targetH);
+  currentWidth = bounds.width;
+  currentHeight = bounds.height;
+  const cur = win.getBounds();
+  if (
+    Math.abs(cur.width - bounds.width) > 2 ||
+    Math.abs(cur.height - bounds.height) > 2 ||
+    Math.abs(cur.x - bounds.x) > 2
+  ) {
+    // Windows Electron 28 ignores setBounds height changes if resizable is false
+    win.setResizable(true);
+    win.setBounds(bounds);
+    win.setResizable(false);
+  }
 }
 
 function loadQuickSearchContent(win: BrowserWindow): void {
@@ -39,8 +74,10 @@ export function createQuickSearchWindow(): BrowserWindow {
   }
 
   quickSearchWindow = new BrowserWindow({
-    width: WINDOW_WIDTH,
-    height: WINDOW_HEIGHT,
+    width: BASE_WIDTH,
+    height: DEFAULT_HEIGHT,
+    minWidth: 460,
+    minHeight: MIN_HEIGHT,
     show: false,
     frame: false,
     transparent: true,
@@ -108,6 +145,7 @@ export function getQuickSearchWindow(): BrowserWindow | null {
 export function showQuickSearch(): void {
   const win = createQuickSearchWindow();
   lastShownAt = Date.now();
+  currentWidth = BASE_WIDTH;
   positionOnActiveDisplay(win);
   if (win.isMinimized()) win.restore();
   win.setAlwaysOnTop(true, 'screen-saver');

@@ -1,8 +1,11 @@
 import { forwardRef } from 'react';
-import { Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { SmartIntent } from './intentPreview';
 
 interface Props {
+  mode: 'search' | 'web' | 'clipboard' | 'ai';
+  expanded: boolean;
+  toggleModes: () => void;
   value: string;
   onChange: (value: string) => void;
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
@@ -26,7 +29,7 @@ const INTENT_STYLES: Record<SmartIntent, { label: string; className: string }> =
 };
 
 const SearchInput = forwardRef<HTMLInputElement, Props>(function SearchInput(
-  { value, onChange, onKeyDown, hasMatch, intent = 'FILES' },
+  { mode, expanded, toggleModes, value, onChange, onKeyDown, hasMatch, intent = 'FILES' },
   ref
 ) {
   const badge = INTENT_STYLES[intent] ?? INTENT_STYLES.FILES;
@@ -34,7 +37,10 @@ const SearchInput = forwardRef<HTMLInputElement, Props>(function SearchInput(
 
   return (
     <div className="spotlight-input-row">
-      <Search size={21} className="spotlight-search-icon" />
+      <button type="button" className="mode-logo" onClick={toggleModes}
+        title="Switch mode (Tab)" aria-label="Switch search mode" aria-expanded={expanded}>
+        <img src="./recall-logo.png" alt="" width={28} height={28} draggable={false} />
+      </button>
       <div className="spotlight-input-wrapper">
         <input
           ref={ref}
@@ -42,7 +48,7 @@ const SearchInput = forwardRef<HTMLInputElement, Props>(function SearchInput(
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Search files, apps, settings:, ext:pdf, clipboard, AI, web…"
+          placeholder={{ search: 'Search anything', ai: 'Ask AI', web: 'Search the web', clipboard: 'Search clipboard' }[mode]}
           spellCheck={false}
           autoComplete="off"
           autoCorrect="off"
@@ -72,3 +78,4 @@ const SearchInput = forwardRef<HTMLInputElement, Props>(function SearchInput(
 });
 
 export default SearchInput;
+

@@ -14,7 +14,7 @@ router = APIRouter(prefix="/stats", tags=["stats"])
 
 
 @router.get("", response_model=StatsResponse)
-async def get_stats(db: Session = Depends(get_db)) -> StatsResponse:
+def get_stats(db: Session = Depends(get_db)) -> StatsResponse:
     """Return aggregate statistics about indexed files in a single optimized query."""
     row = db.query(
         func.count(File.id).label("total_files"),

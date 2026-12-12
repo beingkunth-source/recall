@@ -22,16 +22,16 @@ function StatsCard({ icon, label, value, color, onClick }: StatsCardProps) {
   return (
     <div
       onClick={onClick}
-      className={`flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-200/90 shadow-sm transition-all duration-200 ${
+      className={`flex items-center justify-between p-5 rounded-[22px] bg-white border border-slate-200/90 shadow-sm transition-all duration-200 ${
         onClick ? 'cursor-pointer hover:border-slate-300 hover:shadow-md' : ''
       }`}
     >
       <div className="flex items-center gap-3.5">
-        <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 shadow-sm ${c.badge} ${c.icon}`}>
+        <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm ${c.badge} ${c.icon}`}>
           {icon}
         </div>
         <div>
-          <p className="text-xl font-bold text-slate-900 tracking-tight leading-none mb-1">
+          <p className="text-2xl font-semibold tabular-nums text-slate-900 tracking-tight leading-none mb-1">
             {value}
           </p>
           <p className="text-xs font-medium text-slate-500">{label}</p>

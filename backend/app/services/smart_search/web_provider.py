@@ -37,22 +37,33 @@ def _extract_domain(url: str) -> str:
         return ""
 
 
+_HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f]")
+_KANA = re.compile(r"[\u3040-\u30ff]")
+
+
+def _has_chinese_text(text: str) -> bool:
+    # Kana distinguishes most Japanese passages from Chinese search snippets.
+    return bool(_HAN.search(text) and not _KANA.search(text))
+
+
 async def _fetch_bing_rss(query: str, limit: int = 8) -> dict[str, Any]:
     try:
         async with httpx.AsyncClient(headers=_HEADERS, timeout=6.0, follow_redirects=True) as client:
             resp = await client.get(
                 "https://www.bing.com/search",
-                params={"q": query, "format": "rss"},
+                params={"q": query, "format": "rss", "mkt": "en-IN", "setlang": "en"},
             )
             resp.raise_for_status()
             root = ET.fromstring(resp.content)
             items = root.findall(".//item")
             results: list[dict[str, str]] = []
-            for item in items[:limit]:
+            for item in items:
+                if len(results) >= limit:
+                    break
                 title = _strip_tags(item.findtext("title") or "")
                 link = (item.findtext("link") or "").strip()
                 desc = _strip_tags(item.findtext("description") or "")
-                if not title or not link:
+                if not title or not link or _has_chinese_text(title) or _has_chinese_text(desc):
                     continue
                 results.append(
                     {

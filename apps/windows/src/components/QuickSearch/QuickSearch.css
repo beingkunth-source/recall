@@ -1,10 +1,9 @@
 .spotlight-root {
-  height: 100vh;
   width: 100vw;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 20px;
+  padding: 12px;
   background: transparent;
   font-family: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -18,12 +17,11 @@
 .spotlight-card {
   position: relative;
   width: 100%;
-  max-width: 660px;
-  max-height: 460px;
-  border-radius: 18px;
+  max-width: 100%;
+  border-radius: 24px;
   overflow: hidden;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
+  background: var(--canvas);
+  border: 1px solid #39383f;
   box-shadow:
     0 8px 24px -6px rgba(15, 23, 42, 0.14),
     0 2px 6px -2px rgba(15, 23, 42, 0.06);
@@ -52,17 +50,17 @@
   align-items: center;
   gap: 10px;
   padding: 14px 16px 10px;
-  background: #ffffff;
+  background: var(--canvas);
 }
 
 .spotlight-search-icon {
-  color: #64748b;
+  color: #aaa7b6;
   flex-shrink: 0;
   transition: color 150ms ease;
 }
 
 .spotlight-input-row:focus-within .spotlight-search-icon {
-  color: #2563eb;
+  color: var(--accent);
 }
 
 .spotlight-input-wrapper {
@@ -78,18 +76,18 @@
   background: transparent;
   border: none;
   outline: none;
-  color: #0f172a;
+  color: #f4f1f8;
   font-size: 16.5px;
   font-weight: 500;
   line-height: 1.35;
   letter-spacing: -0.01em;
-  caret-color: #2563eb;
+  caret-color: var(--accent);
   font-family: inherit;
   min-width: 0;
 }
 
 .spotlight-input::placeholder {
-  color: #94a3b8;
+  color: #aaa7b6;
   font-weight: 400;
   font-size: 14.5px;
 }
@@ -97,11 +95,11 @@
 .spotlight-inline-badge {
   font-size: 12px;
   font-weight: 500;
-  color: #475569;
-  background: #f1f5f9;
+  color: #c4c0ce;
+  background: var(--panel);
   padding: 2px 8px;
   border-radius: 6px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #39383f;
   flex-shrink: 0;
 }
 
@@ -117,57 +115,57 @@
 }
 
 .spotlight-intent-pill.intent-web {
-  background: #e0f2fe;
-  color: #0369a1;
-  border-color: #bae6fd;
+  background: #283549;
+  color: #92d5ff;
+  border-color: #283549;
 }
 
 .spotlight-intent-pill.intent-news {
-  background: #ede9fe;
-  color: #6d28d9;
-  border-color: #ddd6fe;
+  background: var(--chosen);
+  color: var(--accent);
+  border-color: #514463;
 }
 
 .spotlight-intent-pill.intent-date {
-  background: #e0e7ff;
-  color: #4338ca;
-  border-color: #c7d2fe;
+  background: var(--chosen);
+  color: var(--accent);
+  border-color: #514463;
 }
 
 .spotlight-intent-pill.intent-youtube {
-  background: #fee2e2;
-  color: #b91c1c;
-  border-color: #fecaca;
+  background: #47272c;
+  color: #ffaaa4;
+  border-color: #47272c;
 }
 
 .spotlight-intent-pill.intent-weather {
-  background: #fef3c7;
-  color: #b45309;
-  border-color: #fde68a;
+  background: #423322;
+  color: #ffcf89;
+  border-color: #423322;
 }
 
 .spotlight-intent-pill.intent-calc {
-  background: #d1fae5;
-  color: #047857;
+  background: #223a32;
+  color: #88e1bc;
   border-color: #a7f3d0;
 }
 
 .spotlight-intent-pill.intent-notes {
-  background: #fef9c3;
-  color: #a16207;
-  border-color: #fef08a;
+  background: #423322;
+  color: #ffcf89;
+  border-color: #423322;
 }
 
 .spotlight-intent-pill.intent-apps {
-  background: #dbeafe;
-  color: #1d4ed8;
-  border-color: #bfdbfe;
+  background: #283549;
+  color: var(--accent);
+  border-color: #283549;
 }
 
 .spotlight-intent-pill.intent-files {
-  background: #f1f5f9;
-  color: #475569;
-  border-color: #e2e8f0;
+  background: var(--panel);
+  color: #c4c0ce;
+  border-color: #39383f;
 }
 
 .spotlight-clear-btn {
@@ -175,8 +173,8 @@
   height: 24px;
   border-radius: 50%;
   border: none;
-  background: #f1f5f9;
-  color: #64748b;
+  background: var(--panel);
+  color: #aaa7b6;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -185,8 +183,8 @@
 }
 
 .spotlight-clear-btn:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: #39383f;
+  color: #f4f1f8;
 }
 
 /* ==========================================================================
@@ -200,7 +198,7 @@
   gap: 8px;
   overflow-x: auto;
   padding: 2px 16px 10px;
-  background: #ffffff;
+  background: var(--canvas);
   scrollbar-width: none;
 }
 
@@ -212,8 +210,8 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: var(--panel);
+  border: 1px solid #39383f;
   border-radius: 9999px;
   padding: 2px;
   flex-shrink: 0;
@@ -225,7 +223,7 @@
   gap: 4px;
   font-size: 11px;
   font-weight: 600;
-  color: #475569;
+  color: #c4c0ce;
   background: transparent;
   border: none;
   border-radius: 9999px;
@@ -235,8 +233,8 @@
 }
 
 .spotlight-mode-btn.active {
-  background: #ffffff;
-  color: #0f172a;
+  background: var(--canvas);
+  color: #f4f1f8;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
@@ -264,16 +262,16 @@
 
 .spotlight-preview-pane {
   flex: 1;
-  border-left: 1px solid #e2e8f0;
-  background: #f8fafc;
+  border-left: 1px solid #39383f;
+  background: var(--panel);
   padding: 12px;
   overflow-y: auto;
-  max-height: 360px;
+  max-height: 520px;
 }
 
 .preview-muted {
   font-size: 12px;
-  color: #64748b;
+  color: #aaa7b6;
   margin: 16px 0;
   text-align: center;
 }
@@ -281,14 +279,14 @@
 .preview-name {
   font-size: 12.5px;
   font-weight: 700;
-  color: #0f172a;
+  color: #f4f1f8;
   margin: 0;
   word-break: break-word;
 }
 
 .preview-path {
   font-size: 10.5px;
-  color: #64748b;
+  color: #aaa7b6;
   margin: 2px 0 8px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -300,16 +298,16 @@
   max-height: 150px;
   object-fit: contain;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
+  border: 1px solid #39383f;
+  background: var(--canvas);
   margin-bottom: 8px;
 }
 
 .preview-text {
   font-size: 11px;
-  color: #334155;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  color: #dfdce7;
+  background: var(--canvas);
+  border: 1px solid #39383f;
   border-radius: 8px;
   padding: 8px;
   max-height: 150px;
@@ -346,16 +344,16 @@
   gap: 5px;
   font-size: 11.5px;
   font-weight: 500;
-  color: #475569;
+  color: #c4c0ce;
   cursor: pointer;
 }
 
 .spotlight-pill {
   font-size: 12px;
   font-weight: 500;
-  color: #475569;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  color: #c4c0ce;
+  background: var(--panel);
+  border: 1px solid #39383f;
   border-radius: 9999px;
   padding: 4px 12px;
   cursor: pointer;
@@ -365,15 +363,15 @@
 }
 
 .spotlight-pill:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: #39383f;
+  color: #f4f1f8;
 }
 
 .spotlight-pill.active {
-  background: #0f172a;
-  color: #ffffff;
+  background: #6845a2;
+  color: white;
   font-weight: 600;
-  border-color: #0f172a;
+  border-color: #f4f1f8;
 }
 
 /* ==========================================================================
@@ -382,14 +380,14 @@
 .spotlight-divider {
   position: relative;
   height: 1px;
-  background: #e2e8f0;
+  background: #39383f;
   width: 100%;
   flex-shrink: 0;
 }
 
 .spotlight-divider.loading {
   height: 2px;
-  background: linear-gradient(90deg, #93c5fd, #2563eb, #93c5fd);
+  background: linear-gradient(90deg, #93c5fd, var(--accent), #93c5fd);
   background-size: 200% 100%;
   animation: spotlight-beam 1.1s linear infinite;
 }
@@ -411,8 +409,8 @@
   flex: 1;
   overflow-y: auto;
   padding: 8px 10px 12px;
-  max-height: 326px;
-  background: #ffffff;
+  max-height: 520px;
+  background: var(--canvas);
 }
 
 .spotlight-body::-webkit-scrollbar {
@@ -420,12 +418,12 @@
 }
 
 .spotlight-body::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #39383f;
   border-radius: 999px;
 }
 
 .spotlight-body::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #aaa7b6;
 }
 
 .spotlight-results {
@@ -443,7 +441,7 @@
   border-radius: 12px;
   border: 1px solid transparent;
   background: transparent;
-  color: #0f172a;
+  color: #f4f1f8;
   cursor: pointer;
   text-align: left;
   width: 100%;
@@ -452,12 +450,12 @@
 }
 
 .spotlight-row:hover {
-  background: #f8fafc;
+  background: var(--panel);
 }
 
 .spotlight-row.active {
-  background: #f1f5f9;
-  border-color: #e2e8f0;
+  background: var(--panel);
+  border-color: #39383f;
 }
 
 .spotlight-icon-box {
@@ -466,14 +464,14 @@
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--panel);
+  border: 1px solid #39383f;
   flex-shrink: 0;
   position: relative;
 }
 
 .spotlight-row.active .spotlight-icon-box {
-  background: #ffffff;
+  background: var(--canvas);
 }
 
 .spotlight-icon-tag {
@@ -482,7 +480,7 @@
   right: -2px;
   font-size: 8px;
   font-weight: 800;
-  color: #ffffff;
+  color: white;
   background: #ef4444;
   padding: 0 3px;
   border-radius: 3px;
@@ -506,7 +504,7 @@
 .spotlight-row-title {
   font-size: 13.5px;
   font-weight: 600;
-  color: #0f172a;
+  color: #f4f1f8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -516,8 +514,8 @@
 }
 
 .spotlight-row-title mark {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #283549;
+  color: var(--accent);
   border-radius: 3px;
   padding: 0 2px;
   font-weight: 700;
@@ -526,9 +524,9 @@
 .spotlight-domain-tag {
   font-size: 10.5px;
   font-weight: 500;
-  color: #0369a1;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
+  color: #92d5ff;
+  background: var(--panel);
+  border: 1px solid #283549;
   padding: 1px 6px;
   border-radius: 999px;
   flex-shrink: 0;
@@ -539,13 +537,13 @@
 }
 
 .spotlight-ext-icon {
-  color: #94a3b8;
+  color: #aaa7b6;
   flex-shrink: 0;
 }
 
 .spotlight-row-subtitle {
   font-size: 11.5px;
-  color: #64748b;
+  color: #aaa7b6;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -559,8 +557,8 @@
 .spotlight-smart-card {
   width: 100%;
   border-radius: 14px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--panel);
+  border: 1px solid #39383f;
   padding: 14px;
   text-align: left;
   transition: border-color 140ms ease, background-color 140ms ease;
@@ -574,8 +572,8 @@ button.spotlight-smart-card {
 }
 
 button.spotlight-smart-card:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: var(--panel);
+  border-color: #39383f;
 }
 
 .smart-card-top {
@@ -591,32 +589,32 @@ button.spotlight-smart-card:hover {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
+  border: 1px solid #39383f;
+  background: var(--canvas);
 }
 
 .smart-card-icon.date {
-  color: #4f46e5;
-  background: #eef2ff;
-  border-color: #c7d2fe;
+  color: var(--accent);
+  background: var(--chosen);
+  border-color: #514463;
 }
 
 .smart-card-icon.calc {
-  color: #059669;
-  background: #ecfdf5;
+  color: #88e1bc;
+  background: #223a32;
   border-color: #a7f3d0;
 }
 
 .smart-card-icon.weather {
-  color: #0284c7;
-  background: #f0f9ff;
-  border-color: #bae6fd;
+  color: #92d5ff;
+  background: var(--panel);
+  border-color: #283549;
 }
 
 .smart-card-icon.youtube {
-  color: #dc2626;
-  background: #fef2f2;
-  border-color: #fecaca;
+  color: #ffaaa4;
+  background: #47272c;
+  border-color: #47272c;
 }
 
 .smart-card-heading {
@@ -636,28 +634,28 @@ button.spotlight-smart-card:hover {
   font-weight: 600;
   padding: 1.5px 7px;
   border-radius: 999px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  color: #475569;
+  background: var(--canvas);
+  border: 1px solid #39383f;
+  color: #c4c0ce;
 }
 
 .smart-badge.primary {
-  background: #e0e7ff;
-  border-color: #c7d2fe;
-  color: #3730a3;
+  background: var(--chosen);
+  border-color: #514463;
+  color: var(--accent);
 }
 
 .smart-date-title {
   font-size: 16px;
   font-weight: 700;
-  color: #0f172a;
+  color: #f4f1f8;
   margin: 0;
   line-height: 1.25;
 }
 
 .smart-date-sub {
   font-size: 12px;
-  color: #64748b;
+  color: #aaa7b6;
   margin: 2px 0 0;
 }
 
@@ -667,8 +665,8 @@ button.spotlight-smart-card:hover {
   gap: 5px;
   padding: 6px 10px;
   border-radius: 9px;
-  background: #0f172a;
-  color: #ffffff;
+  background: #6845a2;
+  color: white;
   border: none;
   font-size: 11.5px;
   font-weight: 600;
@@ -677,7 +675,7 @@ button.spotlight-smart-card:hover {
 }
 
 .smart-action-btn:hover {
-  background: #1e293b;
+  background: #6845a2;
 }
 
 .smart-event-form {
@@ -685,7 +683,7 @@ button.spotlight-smart-card:hover {
   gap: 6px;
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid #39383f;
 }
 
 .smart-event-input {
@@ -694,15 +692,15 @@ button.spotlight-smart-card:hover {
   height: 32px;
   padding: 0 10px;
   border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
+  border: 1px solid #39383f;
+  background: var(--canvas);
   font-size: 12.5px;
-  color: #0f172a;
+  color: #f4f1f8;
   outline: none;
 }
 
 .smart-event-input:focus {
-  border-color: #4f46e5;
+  border-color: var(--accent);
 }
 
 .smart-event-time {
@@ -710,10 +708,10 @@ button.spotlight-smart-card:hover {
   height: 32px;
   padding: 0 8px;
   border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
+  border: 1px solid #39383f;
+  background: var(--canvas);
   font-size: 12px;
-  color: #0f172a;
+  color: #f4f1f8;
   outline: none;
 }
 
@@ -722,8 +720,8 @@ button.spotlight-smart-card:hover {
   padding: 0 12px;
   border-radius: 8px;
   border: none;
-  background: #4f46e5;
-  color: #ffffff;
+  background: #67469d;
+  color: white;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -737,13 +735,13 @@ button.spotlight-smart-card:hover {
 .smart-error-inline {
   margin-top: 6px;
   font-size: 11.5px;
-  color: #dc2626;
+  color: #ffaaa4;
 }
 
 .smart-events-list {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid #39383f;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -751,7 +749,7 @@ button.spotlight-smart-card:hover {
 
 .smart-events-empty {
   font-size: 12px;
-  color: #64748b;
+  color: #aaa7b6;
   margin: 0;
 }
 
@@ -761,15 +759,15 @@ button.spotlight-smart-card:hover {
   gap: 8px;
   padding: 6px 9px;
   border-radius: 8px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--canvas);
+  border: 1px solid #39383f;
 }
 
 .smart-event-title {
   flex: 1;
   font-size: 12.5px;
   font-weight: 600;
-  color: #0f172a;
+  color: #f4f1f8;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -779,8 +777,8 @@ button.spotlight-smart-card:hover {
 .smart-event-timetag {
   font-size: 11px;
   font-weight: 600;
-  color: #4f46e5;
-  background: #eef2ff;
+  color: var(--accent);
+  background: var(--chosen);
   padding: 1px 6px;
   border-radius: 6px;
 }
@@ -788,7 +786,7 @@ button.spotlight-smart-card:hover {
 .smart-event-del {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #aaa7b6;
   cursor: pointer;
   padding: 2px;
   display: grid;
@@ -796,20 +794,20 @@ button.spotlight-smart-card:hover {
 }
 
 .smart-event-del:hover {
-  color: #dc2626;
+  color: #ffaaa4;
 }
 
 /* Calc / Weather / YouTube */
 .smart-calc-expr {
   font-size: 12px;
-  color: #64748b;
+  color: #aaa7b6;
   margin: 0;
 }
 
 .smart-calc-res {
   font-size: 22px;
   font-weight: 700;
-  color: #0f172a;
+  color: #f4f1f8;
   margin: 2px 0 0;
   letter-spacing: -0.02em;
 }
@@ -821,9 +819,9 @@ button.spotlight-smart-card:hover {
   gap: 5px;
   font-size: 11.5px;
   font-weight: 600;
-  color: #334155;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
+  color: #dfdce7;
+  background: var(--canvas);
+  border: 1px solid #39383f;
   border-radius: 8px;
   padding: 5px 10px;
   flex-shrink: 0;
@@ -833,14 +831,14 @@ button.spotlight-smart-card:hover {
 .smart-yt-title {
   font-size: 14.5px;
   font-weight: 700;
-  color: #0f172a;
+  color: #f4f1f8;
   margin: 0;
 }
 
 .smart-weather-cond,
 .smart-yt-url {
   font-size: 12px;
-  color: #64748b;
+  color: #aaa7b6;
   margin: 3px 0 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -857,21 +855,21 @@ button.spotlight-smart-card:hover {
 .smart-weather-temp span {
   font-size: 22px;
   font-weight: 700;
-  color: #0f172a;
+  color: #f4f1f8;
   line-height: 1.1;
 }
 
 .smart-weather-temp small {
   font-size: 11px;
-  color: #64748b;
+  color: #aaa7b6;
   margin-top: 2px;
 }
 
 /* Gemini News Briefing */
 .spotlight-news-briefing {
   border-radius: 12px;
-  background: #f5f3ff;
-  border: 1px solid #ddd6fe;
+  background: var(--chosen);
+  border: 1px solid #514463;
   padding: 11px 13px;
   margin-bottom: 8px;
 }
@@ -882,7 +880,7 @@ button.spotlight-smart-card:hover {
   gap: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #5b21b6;
+  color: var(--accent);
   margin-bottom: 5px;
 }
 
@@ -890,25 +888,27 @@ button.spotlight-smart-card:hover {
   margin-left: auto;
   font-size: 10px;
   font-weight: 600;
-  color: #6d28d9;
-  background: #ffffff;
-  border: 1px solid #ddd6fe;
+  color: var(--accent);
+  background: var(--canvas);
+  border: 1px solid #514463;
   padding: 1px 6px;
   border-radius: 999px;
 }
 
 .news-briefing-overview {
   font-size: 12.5px;
-  color: #1e1b4b;
+  color: #f4f1f8;
   line-height: 1.45;
   margin: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .news-briefing-bullets {
   margin: 6px 0 0;
   padding-left: 16px;
   font-size: 11.5px;
-  color: #312e81;
+  color: #dfdce7;
   line-height: 1.4;
 }
 
@@ -924,26 +924,26 @@ button.spotlight-smart-card:hover {
   padding: 8px 12px;
   margin-bottom: 8px;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--panel);
+  border: 1px solid #39383f;
   font-size: 11.5px;
-  color: #475569;
+  color: #c4c0ce;
 }
 
 .info-banner-link {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
+  background: var(--canvas);
+  border: 1px solid #39383f;
   border-radius: 7px;
   padding: 3px 9px;
   font-size: 11px;
   font-weight: 600;
-  color: #0f172a;
+  color: #f4f1f8;
   cursor: pointer;
   flex-shrink: 0;
 }
 
 .info-banner-link:hover {
-  background: #f1f5f9;
+  background: var(--panel);
 }
 
 /* Empty / State Messages */
@@ -951,7 +951,7 @@ button.spotlight-smart-card:hover {
   padding: 26px 16px;
   text-align: center;
   font-size: 13px;
-  color: #64748b;
+  color: #aaa7b6;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -959,12 +959,14 @@ button.spotlight-smart-card:hover {
 }
 
 .spotlight-msg.error {
-  color: #dc2626;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  color: #ffaaa4;
+  background: #47272c;
+  border: 1px solid #47272c;
   border-radius: 12px;
   margin: 6px 4px;
   padding: 14px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .err-browser-btn {
@@ -973,9 +975,9 @@ button.spotlight-smart-card:hover {
   gap: 5px;
   padding: 5px 11px;
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--canvas);
   border: 1px solid #fca5a5;
-  color: #b91c1c;
+  color: #ffaaa4;
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
@@ -989,7 +991,7 @@ button.spotlight-smart-card:hover {
 .spotlight-hint-title {
   font-size: 14.5px;
   font-weight: 600;
-  color: #0f172a;
+  color: #f4f1f8;
   margin: 0;
 }
 
@@ -999,3 +1001,33 @@ button.spotlight-smart-card:hover {
     animation: none;
   }
 }
+
+.spotlight-context { min-width: 0; font-size: 12px; line-height: 1.55; color: #c4c0ce; overflow-wrap: anywhere; }
+.spotlight-context strong { color: #f4f1f8; }
+.spotlight-context h4 { font-size: 11px; margin: 12px 0 3px; color: #c4c0ce; }
+.spotlight-context p { margin: 0; white-space: pre-line; }
+
+.recall-local { font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.recall-local header { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+.recall-local p { margin: 6px 0; white-space: pre-line; }
+.recall-local .local-row { display: flex; gap: 10px; flex: 1; min-width: 0; text-align: left; align-items: center; padding: 9px; border-radius: 10px; }
+.recall-local .local-row.selected, .recall-local .local-row:hover { background: var(--chosen); }
+.recall-local small { display: block; font-size: 11.5px; color: #c4c0ce; white-space: pre-line; }
+
+.spotlight-card { color-scheme: dark; box-shadow: 0 8px 25px #0008; border-color: var(--edge); }
+.spotlight-input-row { padding: 18px 20px 12px; }
+.spotlight-input { font-size: 18px; }
+.spotlight-row.active, .recall-local .local-row.selected { background: var(--chosen); border-color: var(--edge); }
+.spotlight-row.active .spotlight-icon-box { background: var(--chosen); color: #e8dbff; }
+.spotlight-card mark { background: var(--chosen); color: #faf4ff; }
+.spotlight-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.spotlight-card { border-radius: 15px; border-color: var(--edge); background: var(--canvas); }
+.spotlight-input-row { background: var(--canvas); gap: 9px; padding: 10px 15px; min-height: 56px; }
+.spotlight-input { font-size: 21px; font-weight: 400; caret-color: white; }
+.spotlight-input::placeholder { color: #a8a5a5; }
+.mode-logo { display: grid; place-items: center; width: 32px; height: 34px; color: white; border-radius: 9px; }
+.mode-logo:hover { background: var(--panel); }
+.mode-logo img { border-radius: 8px; object-fit: contain; }
+.mode-logo[aria-expanded=true] { box-shadow: 0 0 0 2px var(--accent); }
+

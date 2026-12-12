@@ -11,6 +11,7 @@ import time
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from backend.app.database.connection import get_db
@@ -20,6 +21,7 @@ from backend.app.services.local_ai_service import parse_user_intent, safe_calcul
 from backend.app.services.search_service import quick_search, recent_file_hits
 from backend.app.services.smart_search.apps_provider import search_apps
 from backend.app.services.smart_search.date_provider import build_date_payload
+from backend.app.services.smart_search.local_cards import local_card, people_card, day_files
 from backend.app.services.smart_search.intent import detect_intent
 from backend.app.services.smart_search.news_provider import search_news
 from backend.app.services.smart_search.settings_provider import search_windows_settings
@@ -33,7 +35,7 @@ router = APIRouter(prefix="/search", tags=["search"])
 
 
 @router.get("", response_model=SearchResponse)
-async def search(
+def search(
     q: str = Query(..., min_length=1, description="Search query"),
     file_type: Optional[str] = None,
     skip: int = 0,
@@ -167,7 +169,8 @@ async def search_quick(
     # 3. DATE & Event Recognition (`18 dec`, `today`, `tomorrow`, `next monday`, ...)
     if detected.intent == "DATE" and detected.parsed_date is not None:
         date_payload = build_date_payload(detected.parsed_date, db)
-        smart_payload = date_payload
+        daily = await run_in_threadpool(day_files, db, detected.parsed_date.target_date, limit)
+        smart_payload = {**date_payload, "daily": [item.model_dump() for item in daily]}
         results.append(
             SearchResult(
                 file_id=f"date-{date_payload['iso_date']}",
@@ -294,6 +297,24 @@ async def search_quick(
             smart_payload=smart_payload,
         )
 
+    return await run_in_threadpool(_run_local_quick_search, db, q, limit, detected, started)
+
+
+def _run_local_quick_search(
+    db: Session,
+    q: str,
+    limit: int,
+    detected: Any,
+    started: float,
+) -> SearchResponse:
+    results: list[SearchResult] = []
+    if detected.intent == "FILES":
+        match = local_card(db, q, limit)
+        if match:
+            items, info = match
+            return SearchResponse(query=q, results=items, total=len(items), intent="FILES",
+                intent_query=q, smart_payload={"card": info},
+                took_ms=round((time.perf_counter()-started)*1000, 2))
     # 6b. APPS Search (`app ...`, `open ...`, `launch ...`)
     if detected.intent == "APPS":
         app_rows = search_apps(detected.extracted_query, limit=limit, min_score=55.0)
@@ -439,5 +460,5 @@ async def search_quick(
         took_ms=round(took_ms, 2),
         intent=detected.intent,
         intent_query=actual_q,
-        smart_payload={"file_type": filter_type} if filter_type else None,
+        smart_payload={"file_type": filter_type, "card": people_card(actual_q, results) if not filter_type else None},
     )

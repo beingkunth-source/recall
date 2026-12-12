@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell, net } from 'electron';
+import { nativeTheme, app, BrowserWindow, ipcMain, dialog, shell, net, Menu, screen } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -42,15 +42,21 @@ function createWindow(): void {
     return;
   }
 
+  const { width: workW, height: workH } = screen.getPrimaryDisplay().workAreaSize;
+  const winWidth = Math.min(1320, Math.max(820, Math.round(workW * 0.86)));
+  const winHeight = Math.min(860, Math.max(580, Math.round(workH * 0.86)));
+
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 960,
-    minHeight: 600,
+    width: winWidth,
+    height: winHeight,
+    minWidth: Math.min(760, workW),
+    minHeight: Math.min(520, workH),
+    center: true,
+    autoHideMenuBar: true,
     frame: true,
     titleBarStyle: 'default',
     title: 'Recall',
-    backgroundColor: '#f6f7fb',
+    backgroundColor: '#09090b',
     icon: loadAppIcon(),
     show: !startHidden,
     webPreferences: {
@@ -60,6 +66,9 @@ function createWindow(): void {
       preload: resolvePreload(),
     },
   });
+
+  mainWindow.removeMenu();
+  mainWindow.setMenuBarVisibility(false);
 
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
     console.error(`[Recall] mainWindow failed to load: ${errorCode} - ${errorDescription}`);
@@ -208,12 +217,20 @@ function registerCoreIpc(): void {
     const base = await resolveBackendBaseUrl();
     const url = new URL(endpoint, base);
     if (url.origin !== base) throw new Error('Invalid backend address');
-    const response = await fetch(url, {
-      method, body, redirect: 'error',
-      headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(Math.min(180000, Math.max(1, timeoutMs))),
-    });
-    return { status: response.status, text: await response.text() };
+    try {
+      const response = await fetch(url, {
+        method, body, redirect: 'error',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(Math.min(180000, Math.max(1, timeoutMs))),
+      });
+      return { status: response.status, text: await response.text() };
+    } catch (err) {
+      const message =
+        err instanceof DOMException && err.name === 'TimeoutError'
+          ? 'Request to Recall engine timed out.'
+          : 'Cannot connect to Recall engine. Make sure it is running.';
+      return { status: 503, text: JSON.stringify({ detail: message }) };
+    }
   });
   ipcMain.handle('api:getBaseUrl', async () => resolveBackendBaseUrl());
   ipcMain.handle('api:getHealth', async () => makeRequest('GET', '/health'));
@@ -359,6 +376,8 @@ if (!gotLock) {
 }
 
 if (gotLock) app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+  nativeTheme.themeSource = 'dark';
   registerCoreIpc();
   registerQuickSearchIpc({ showMain: showMainWindow, openSettings });
   if (process.argv.includes('--quick-search')) {

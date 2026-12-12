@@ -15,7 +15,7 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.app.indexing.fts import fts_search
+from backend.app.indexing.fts import fts_search, is_reading_document
 from backend.app.models.file import ExtractedContent, File
 from backend.app.services.smart_search.filters import matches_filters, parse_search_filters
 
@@ -157,6 +157,7 @@ def quick_search(
     *,
     file_type: Optional[str] = None,
     limit: int = 10,
+    match_any: bool = False,
 ) -> tuple[list[RankedHit], int]:
     """
     Search filenames + extracted content and return ranked hits.
@@ -193,7 +194,7 @@ def quick_search(
     # Fast path: local FTS5 index (auto-indexed local storage + manuals)
     try:
         fts_limit = limit * 4 if filters.is_active() else limit
-        fts_rows = fts_search(db, query, limit=fts_limit, file_type=file_type)
+        fts_rows = fts_search(db, query, limit=fts_limit, file_type=file_type, match_any=match_any)
         if fts_rows:
             file_ids = [row["file_id"] for row in fts_rows]
             meta_map = (
@@ -216,13 +217,12 @@ def quick_search(
                     ):
                         continue
                 snip = (row.get("snip") or "").replace("«", "").replace("»", "")
-                content = row.get("content") or ""
-                if not snip and content:
-                    snip = _make_snippet(content, query)
                 # bm25: lower is better → invert for display score
                 rank = float(row.get("rank") or 0)
-                score = max(1.0, 100.0 - abs(rank))
+                score = 80.0 + 19.0 * abs(rank) / (1.0 + abs(rank))
                 score = max(score, _score_filename(row.get("filename") or "", query))
+                if is_reading_document(row["filename"], row["file_type"]):
+                    score += 21.0
                 hits.append(
                     RankedHit(
                         file_id=row["file_id"],
@@ -325,6 +325,9 @@ def quick_search(
         if prev is None or hit.score > prev.score:
             best[f.id] = hit
 
+    for hit in best.values():
+        if is_reading_document(hit.filename, hit.file_type):
+            hit.score += 100.0
     ranked = sorted(best.values(), key=lambda h: h.score, reverse=True)
     total = len(ranked)
     return ranked[:limit], total

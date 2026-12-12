@@ -69,6 +69,7 @@ class WindowsApp:
 _lock = threading.Lock()
 _cached_apps: list[WindowsApp] = []
 _cached_at: float = 0.0
+_refreshing: bool = False
 
 
 def _clean_app_name(raw_name: str) -> str:
@@ -140,25 +141,63 @@ def _load_start_apps() -> list[WindowsApp]:
     return apps
 
 
+def _seed_builtin_apps() -> list[WindowsApp]:
+    apps: list[WindowsApp] = []
+    for fb_name, fb_id in _BUILTIN_FALLBACKS:
+        key = fb_name.lower()
+        apps.append(
+            WindowsApp(
+                name=fb_name,
+                app_id=fb_id,
+                aliases=_ALIASES.get(key, ()),
+                is_noise=False,
+                is_ubuntu_or_secondary=False,
+            )
+        )
+    return apps
+
+
 def get_installed_apps(force_refresh: bool = False) -> list[WindowsApp]:
     global _cached_apps, _cached_at
     now = time.monotonic()
-    with _lock:
-        if _cached_apps and not force_refresh and (now - _cached_at) < _CACHE_TTL_SECONDS:
-            return _cached_apps
+    if not force_refresh:
+        with _lock:
+            if not _cached_apps:
+                _cached_apps = _seed_builtin_apps()
+            apps = _cached_apps
+            needs_refresh = not _cached_at or (now - _cached_at) >= _CACHE_TTL_SECONDS
+        if needs_refresh:
+            warm_apps_cache()
+        return apps
 
     loaded = _load_start_apps()
     with _lock:
         if loaded:
             _cached_apps = loaded
-            _cached_at = time.monotonic()
+        elif not _cached_apps:
+            _cached_apps = _seed_builtin_apps()
+        _cached_at = time.monotonic()
         return _cached_apps
 
 
 def warm_apps_cache() -> None:
-    """Warm Windows StartApps cache in background on startup."""
+    """Warm Windows StartApps cache in background without blocking requests."""
+    global _refreshing
+    with _lock:
+        if _refreshing:
+            return
+        _refreshing = True
+
+    def _run() -> None:
+        global _refreshing
+        try:
+            get_installed_apps(force_refresh=True)
+        finally:
+            with _lock:
+                _refreshing = False
+
     threading.Thread(
-        target=lambda: get_installed_apps(force_refresh=True),
+        target=_run,
         daemon=True,
         name="recall-apps-cache",
     ).start()

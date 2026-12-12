@@ -52,12 +52,16 @@ contextBridge.exposeInMainWorld('recall', {
       ipcRenderer.invoke('fs:getFileInfo', filePath),
   },
   quickSearch: {
+    summarize: (term: string, passage: string, useApi = false): Promise<string | null> =>
+      ipcRenderer.invoke('quick-search:summarize', term, passage, useApi),
     query: (q: string): Promise<unknown> => ipcRenderer.invoke('quick-search:query', q),
     open: (filePath: string): Promise<{ ok: boolean; error?: string }> =>
       ipcRenderer.invoke('quick-search:open', filePath),
     hide: (): Promise<boolean> => ipcRenderer.invoke('quick-search:hide'),
     show: (): Promise<boolean> => ipcRenderer.invoke('quick-search:show'),
     toggle: (): Promise<boolean> => ipcRenderer.invoke('quick-search:toggle'),
+    resize: (width?: number, height?: number): Promise<boolean> =>
+      ipcRenderer.invoke('quick-search:resize', width, height),
     getShortcut: (): Promise<unknown> => ipcRenderer.invoke('quick-search:get-shortcut'),
     setShortcut: (accelerator: string): Promise<{ ok: boolean; error?: string }> =>
       ipcRenderer.invoke('quick-search:set-shortcut', accelerator),

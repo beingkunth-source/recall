@@ -1,3 +1,5 @@
+import LocalCard, { type CardInfo } from './LocalCard';
+import AnswerText from '../AnswerText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
@@ -23,10 +25,11 @@ import SearchInput from './SearchInput';
 import SearchResults from './SearchResults';
 import type { QuickHit } from './SearchResultItem';
 import { previewIntent, type SmartIntent } from './intentPreview';
-import { api, type ClipboardRecord, type FilePreviewData } from '@/services/api';
+import { api, type AIChatResponse, type ClipboardRecord, type FilePreviewData } from '@/services/api';
 import './QuickSearch.css';
 
 type ToolMode = 'search' | 'clipboard' | 'ai' | 'web';
+const EXPLICIT_AI_QUERY = /^(?:ai|ask|llm)\s*:/i;
 
 const TOOL_MODES: { id: ToolMode; label: string }[] = [
   { id: 'search', label: 'Search' },
@@ -63,6 +66,8 @@ interface WeatherInfo {
 }
 
 interface SmartPayload {
+  card?: CardInfo;
+  daily?: QuickHit[];
   query?: string;
   provider?: string;
   browser_url?: string;
@@ -110,6 +115,8 @@ const CLIP_FILTERS = [
 
 function QuickSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [showModes, setShowModes] = useState(false);
   const [toolMode, setToolMode] = useState<ToolMode>('search');
   const [query, setQuery] = useState('');
   const [rawHits, setRawHits] = useState<QuickHit[]>([]);
@@ -135,7 +142,7 @@ function QuickSearch() {
   const [aiLocal, setAiLocal] = useState(true);
   const [aiWeb, setAiWeb] = useState(false);
   const [aiAnswer, setAiAnswer] = useState('');
-  const [aiMeta, setAiMeta] = useState<{ provider?: string; model?: string; error?: string | null } | null>(null);
+  const [aiMeta, setAiMeta] = useState<AIChatResponse | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
 
   // Calendar event creation form state (only used in DATE intent)
@@ -148,6 +155,42 @@ function QuickSearch() {
   const requestId = useRef(0);
   const lastFetchedQuery = useRef('');
   const abortRef = useRef<AbortController | null>(null);
+
+  const selectedFile = rawHits[activeIndex];
+  const contextFile = (!smartPayload?.card || smartPayload.card.kind === 'people') && toolMode === 'search' && !previewOpen &&
+    lastFetchedQuery.current === `search:${query.trim()}` &&
+    ['document', 'pdf', 'image', 'note'].includes(selectedFile?.file_type)
+    ? selectedFile : undefined;
+  const contextTerm = intentQuery.trim() || query.trim();
+  const snippet = contextFile?.content_snippet?.trim() || '';
+  const passage = contextFile && snippet !== contextFile.filename &&
+    snippet.toLocaleLowerCase().includes(contextTerm.toLocaleLowerCase())
+    ? snippet.slice(0, 1800) : '';
+  const contextKey = JSON.stringify([contextFile?.file_id, contextTerm, passage]);
+  const [summary, setSummary] = useState({ key: '', text: '' });
+  useEffect(() => {
+    if (!passage) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const text = await window.recall?.quickSearch?.summarize?.(contextTerm, passage);
+        if (active && text) setSummary({ key: contextKey, text });
+      } catch { /* Keep the indexed excerpt visible. */ }
+    }, 350);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [contextKey, contextTerm, passage]);
+
+  const [apiSummary, setApiSummary] = useState({ key: '', text: '', busy: false, error: false });
+  const fetchApiSummary = async () => {
+    setApiSummary({ key: contextKey, text: '', busy: true, error: false });
+    try {
+      const text = await window.recall?.quickSearch?.summarize?.(contextTerm, passage, true);
+      if (!text) throw new Error('No summary');
+      setApiSummary(prev => prev.key === contextKey ? { key: contextKey, text, busy: false, error: false } : prev);
+    } catch {
+      setApiSummary(prev => prev.key === contextKey ? { ...prev, busy: false, error: true } : prev);
+    }
+  };
 
   const instantPreview = useMemo(() => previewIntent(query), [query]);
 
@@ -184,6 +227,7 @@ function QuickSearch() {
       setEventErr(null);
       setAiAnswer('');
       setAiMeta(null);
+      setShowModes(false);
       setToolMode('search');
       lastFetchedQuery.current = '';
     });
@@ -193,6 +237,56 @@ function QuickSearch() {
       offClear?.();
     };
   }, [focusInput]);
+
+  // Dynamically resize Electron overlay to hug content and widen when preview drawer opens
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || !window.recall?.quickSearch?.resize) return;
+    let raf = 0;
+    const syncSize = () => {
+      window.cancelAnimationFrame(raf);
+      raf = window.requestAnimationFrame(() => {
+        const card = cardRef.current;
+        if (!card) return;
+        const maxCardH = Math.max(360, Math.round(window.screen.availHeight * 0.74));
+        const bodyEl = card.querySelector('.spotlight-body') as HTMLElement | null;
+        if (bodyEl) {
+          bodyEl.style.maxHeight = `${Math.max(240, maxCardH - 120)}px`;
+        }
+        const previewEl = card.querySelector('.spotlight-preview-pane') as HTMLElement | null;
+        if (previewEl) {
+          previewEl.style.maxHeight = `${Math.max(240, maxCardH - 120)}px`;
+        }
+        const targetW = previewOpen || contextFile ? 880 : 700;
+        const targetH = Math.min(maxCardH + 24, Math.ceil(card.getBoundingClientRect().height) + 28);
+        void window.recall?.quickSearch?.resize?.(targetW, targetH);
+      });
+    };
+    syncSize();
+    const t = window.setTimeout(syncSize, 40);
+    const ro = new ResizeObserver(syncSize);
+    ro.observe(el);
+    const offFocusResize = window.recall?.quickSearch?.onFocus?.(syncSize);
+    return () => {
+      offFocusResize?.();
+      ro.disconnect();
+      window.clearTimeout(t);
+      window.cancelAnimationFrame(raf);
+    };
+  }, [
+    previewOpen,
+    contextFile,
+    previewData,
+    toolMode,
+    loading,
+    aiBusy,
+    aiAnswer,
+    rawHits,
+    clipItems,
+    error,
+    smartPayload,
+    eventFormOpen,
+  ]);
 
   const executeQuery = useCallback(
     async (q: string, forceRefresh = false, modeOverride?: ToolMode) => {
@@ -235,7 +329,8 @@ function QuickSearch() {
         setActiveIndex(0);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        if (id !== requestId.current) return;
+        if (id !== requestId.current || controller.signal.aborted) return;
+        lastFetchedQuery.current = '';
         setError(err instanceof Error ? err.message : 'Search error');
         setRawHits([]);
         setSmartPayload(null);
@@ -291,13 +386,25 @@ function QuickSearch() {
       setIntent('WEB');
       setIntentQuery(q);
       const t = window.setTimeout(() => void executeQuery(q, false, 'web'), 220);
-      return () => window.clearTimeout(t);
+      return () => {
+        window.clearTimeout(t);
+        abortRef.current?.abort();
+      };
     }
 
     setIntent(instantPreview.intent);
     setIntentQuery(instantPreview.query);
     setEventFormOpen(false);
     setEventErr(null);
+
+    if (EXPLICIT_AI_QUERY.test(q)) {
+      lastFetchedQuery.current = '';
+      setRawHits([]);
+      setSmartPayload(null);
+      setError(null);
+      setLoading(false);
+      return () => abortRef.current?.abort();
+    }
 
     const isExternal =
       instantPreview.intent === 'WEB' ||
@@ -309,7 +416,10 @@ function QuickSearch() {
       void executeQuery(q, false, 'search');
     }, debounceMs);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      abortRef.current?.abort();
+    };
   }, [toolMode, query, instantPreview.intent, instantPreview.query, executeQuery, loadClipboardMode]);
 
   const filteredHits = rawHits;
@@ -435,6 +545,7 @@ function QuickSearch() {
     const prompt = query.trim();
     if (!prompt || aiBusy) return;
     setAiBusy(true);
+    setAiAnswer('');
     setAiMeta(null);
     try {
       const res = await api.aiChat({
@@ -444,7 +555,7 @@ function QuickSearch() {
         use_web_search: aiWeb,
       });
       setAiAnswer(res.error ? `Error: ${res.error}` : res.answer);
-      setAiMeta({ provider: res.provider, model: res.model, error: res.error });
+      setAiMeta(res);
     } catch (err) {
       setAiAnswer(`Error: ${err instanceof Error ? err.message : 'AI request failed'}`);
     } finally {
@@ -512,6 +623,7 @@ function QuickSearch() {
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (showModes) { setShowModes(false); return; }
       if (eventFormOpen) {
         setEventFormOpen(false);
         return;
@@ -608,7 +720,13 @@ function QuickSearch() {
         void openExternalUrl(ytUrl);
         return;
       }
-      const hit = filteredHits[activeIndex];
+      const currentQuery = query.trim();
+      const effectiveQuery = toolMode === 'web' && !/^(?:web|google)\s+/i.test(currentQuery)
+        ? `web ${currentQuery}`
+        : currentQuery;
+      const hit = lastFetchedQuery.current === `${toolMode}:${effectiveQuery}`
+        ? filteredHits[activeIndex]
+        : undefined;
       if (hit) {
         void openHit(hit);
       } else if (query.trim()) {
@@ -632,18 +750,25 @@ function QuickSearch() {
 
   return (
     <div className="spotlight-root">
-      <div className={`spotlight-card${previewOpen ? ' with-preview' : ''}`}>
+      <div ref={cardRef} className={`spotlight-card${previewOpen ? ' with-preview' : ''}`}>
         {/* Top Search Bar */}
         <SearchInput
+          mode={toolMode}
+          expanded={showModes}
+          toggleModes={() => {
+            setShowModes(v => !v);
+            inputRef.current?.focus();
+          }}
           ref={inputRef}
           value={query}
-          onChange={setQuery}
+          onChange={value => { setShowModes(false); setQuery(value); }}
           onKeyDown={onKeyDown}
           hasMatch={filteredHits.length > 0}
           intent={displayIntent}
         />
 
         {/* VectorDash Mode Cycler + Category/Filter Pills */}
+        {(showModes || toolMode !== 'search' || (query.trim() && filteredHits.length > 0)) && (
         <div className="spotlight-pills-row">
           <div className="spotlight-mode-group">
             {TOOL_MODES.map((m) => (
@@ -652,6 +777,7 @@ function QuickSearch() {
                 type="button"
                 className={`spotlight-mode-btn${toolMode === m.id ? ' active' : ''}`}
                 onClick={() => {
+                  setShowModes(false);
                   setToolMode(m.id);
                   focusInput();
                 }}
@@ -694,8 +820,10 @@ function QuickSearch() {
           )}
         </div>
 
-        {/* Divider */}
-        <div className={`spotlight-divider${loading || aiBusy ? ' loading' : ''}`} />
+        )}
+        {(query.trim() || toolMode !== 'search') && (
+          <div className={`spotlight-divider${loading || aiBusy ? ' loading' : ''}`} />
+        )}
 
         {/* CLIPBOARD MODE */}
         {toolMode === 'clipboard' && (
@@ -800,26 +928,44 @@ function QuickSearch() {
                     Copy
                   </button>
                 </div>
-                <p className="news-briefing-overview" style={{ whiteSpace: 'pre-wrap' }}>
-                  {aiAnswer}
-                </p>
+                <div className="news-briefing-overview"><AnswerText>{aiAnswer}</AnswerText></div>
+                {aiMeta && (aiMeta.local_sources.length > 0 || aiMeta.web_sources.length > 0) && (
+                  <ul className="news-briefing-overview answer-sources" aria-label="Sources">
+                    {aiMeta.local_sources.map((source, index) => (
+                      <li key={`local-${index}`} title={source.local_path}>
+                        File {index + 1} · {source.filename}
+                      </li>
+                    ))}
+                    {aiMeta.web_sources.map((source, index) => (
+                      <li key={`web-${index}`}>
+                        <button
+                          type="button"
+                          className="info-banner-link"
+                          onClick={() => void openExternalUrl(source.url)}
+                        >
+                          Web {index + 1} · {source.title}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </div>
         )}
 
         {/* SEARCH / WEB MODES */}
-        {(toolMode === 'search' || toolMode === 'web') && (
-          <div className={`spotlight-split${previewOpen ? ' open' : ''}`}>
+        {(toolMode === 'web' || (toolMode === 'search' && (query.trim() || previewOpen))) && (
+          <div className={`spotlight-split${previewOpen || contextFile ? ' open' : ''}`}>
             <div className="spotlight-body">
-              {error && <div className="spotlight-msg error">{error}</div>}
-
-              {!query.trim() && (
-                <div className="spotlight-initial">
-                  <p className="spotlight-hint-title">
-                    {toolMode === 'web' ? 'Web Search' : 'Search anything'}
-                  </p>
+              {error && (
+                <div className="spotlight-msg error" role="alert">
+                  {error} <button type="button" onClick={() => void executeQuery(query.trim(), true)}>Retry</button>
                 </div>
+              )}
+
+              {!query.trim() && toolMode === 'web' && (
+                <div className="spotlight-initial"><p className="spotlight-hint-title">Web Search</p></div>
               )}
 
               {query.trim() && loading && filteredHits.length === 0 && (
@@ -1057,8 +1203,22 @@ function QuickSearch() {
                 </button>
               )}
 
+              {smartPayload?.daily && smartPayload.daily.length > 0 && (
+                <LocalCard info={{ kind: 'day', title: 'Files modified this day', lines: [] }}
+                  hits={smartPayload.daily} index={-1} select={() => {}} open={openHit} search={() => {}} />
+              )}
+              {smartPayload?.card && lastFetchedQuery.current === 'search:' + query.trim() && (
+                <LocalCard key={query} info={smartPayload.card}
+                  hits={filteredHits} index={activeIndex} select={setActiveIndex} open={openHit}
+                  search={() => setQuery('what changed in ' + query.trim().replace(/ latest$/i, ''))} />
+              )}
               {/* List Results */}
+              {toolMode === 'search' && EXPLICIT_AI_QUERY.test(query.trim()) &&
+                !loading && !error && !lastFetchedQuery.current && (
+                  <div className="spotlight-msg">Press Enter to ask AI.</div>
+                )}
               {query.trim() &&
+                !(toolMode === 'search' && EXPLICIT_AI_QUERY.test(query.trim()) && !lastFetchedQuery.current) &&
                 displayIntent !== 'DATE' &&
                 displayIntent !== 'CALCULATOR' &&
                 displayIntent !== 'WEATHER' &&
@@ -1066,7 +1226,7 @@ function QuickSearch() {
                 !loading &&
                 filteredHits.length === 0 &&
                 !error &&
-                !smartPayload?.error && (
+                !smartPayload?.card && !smartPayload?.error && (
                   <div className="spotlight-msg">
                     {displayIntent === 'WEB' && !intentQuery
                       ? 'Type a search query (e.g. web fastapi docs)'
@@ -1074,7 +1234,7 @@ function QuickSearch() {
                   </div>
                 )}
 
-              {displayIntent !== 'DATE' &&
+              {!smartPayload?.card && displayIntent !== 'DATE' &&
                 displayIntent !== 'CALCULATOR' &&
                 displayIntent !== 'WEATHER' &&
                 displayIntent !== 'YOUTUBE' &&
@@ -1089,6 +1249,34 @@ function QuickSearch() {
                 )}
             </div>
 
+            {contextFile && (
+              <aside className="spotlight-preview-pane spotlight-context" aria-label="Search context">
+                <strong>{contextFile.filename}</strong>
+                {passage && (
+                  apiSummary.key === contextKey && apiSummary.text
+                    ? <><h4>API summary</h4><AnswerText>{apiSummary.text}</AnswerText></>
+                    : <div><button type="button" className="smart-action-btn"
+                        title="Send this search term and matching passage to your configured Gemini or OpenAI API"
+                        disabled={apiSummary.key === contextKey && apiSummary.busy}
+                        onClick={() => void fetchApiSummary()}>
+                        {apiSummary.key === contextKey && apiSummary.busy ? 'Summarizing…' : 'Summarize with API'}
+                      </button>
+                      {apiSummary.key === contextKey && apiSummary.error &&
+                        <p role="status">Summary unavailable. Check the provider and key in AI settings or retry.</p>}
+                    </div>
+                )}
+                {summary.key === contextKey && summary.text && !(apiSummary.key === contextKey && apiSummary.text) && (
+                  <><h4>Local AI summary</h4><AnswerText>{summary.text}</AnswerText></>
+                )}
+                <h4>{passage ? 'Matching passage' : 'Match details'}</h4>
+                <p>{passage || (
+                  contextFile.filename.toLocaleLowerCase().includes(contextTerm.toLocaleLowerCase())
+                    ? `“${contextTerm}” appears in the file name.`
+                    : 'The index returned this file, but the available excerpt does not explain the match.'
+                )}</p>
+                {contextFile.page_number != null && <small>Page {contextFile.page_number}</small>}
+              </aside>
+            )}
             {/* Inline Split-Pane Preview Drawer */}
             {previewOpen && (
               <div className="spotlight-preview-pane">

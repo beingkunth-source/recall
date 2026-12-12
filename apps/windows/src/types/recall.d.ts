@@ -62,11 +62,13 @@ declare global {
         getFileInfo: (filePath: string) => Promise<RecallPickedFile | null>;
       };
       quickSearch: {
+        summarize: (term: string, passage: string, useApi?: boolean) => Promise<string | null>;
         query: (q: string) => Promise<unknown>;
         open: (filePath: string) => Promise<{ ok: boolean; error?: string }>;
         hide: () => Promise<boolean>;
         show: () => Promise<boolean>;
         toggle: () => Promise<boolean>;
+        resize?: (width?: number, height?: number) => Promise<boolean>;
         getShortcut: () => Promise<unknown>;
         setShortcut: (accelerator: string) => Promise<{ ok: boolean; error?: string }>;
         onFocus: (cb: () => void) => () => void;

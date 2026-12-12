@@ -9,7 +9,7 @@ export default function App() {
       <Route
         path="*"
         element={
-          <main className="h-screen overflow-y-auto bg-[#f6f7fb] p-8 text-slate-900">
+          <main className="preferences h-screen overflow-y-auto bg-background text-slate-900">
             <Settings />
           </main>
         }

@@ -51,10 +51,10 @@ function Sidebar() {
   }, [connected, refetch]);
 
   return (
-    <aside className="w-56 h-full bg-white flex flex-col flex-shrink-0 border-r border-slate-200/90 relative z-10">
+    <aside className="w-56 h-full bg-[#111114] flex flex-col flex-shrink-0 border-r border-slate-200/90 relative z-10">
       {/* Brand Header */}
       <div className="flex items-center gap-3 px-5 py-5">
-        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 text-white font-extrabold flex items-center justify-center shadow-md shadow-red-500/30 text-base">
+        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white font-extrabold flex items-center justify-center shadow-md shadow-violet-500/30 text-base">
           R
         </div>
         <span className="text-slate-900 text-lg font-bold tracking-tight">
@@ -63,16 +63,16 @@ function Sidebar() {
       </div>
 
       {/* Main Nav */}
-      <nav className="flex-1 flex flex-col px-3 gap-1">
+      <nav className="flex-1 overflow-y-auto flex flex-col px-3 gap-1">
         {mainNavItems.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
             end={item.path === '/'}
             className={({ isActive }) =>
-              `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-all duration-150 ${
+              `flex items-center justify-between px-3.5 py-3 rounded-full text-[13.5px] font-medium transition-all duration-150 ${
                 isActive
-                  ? 'bg-slate-100 text-slate-900 font-semibold border border-slate-200/80 shadow-sm'
+                  ? 'bg-[#382e4d] text-[#ebdeff] font-semibold'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
               }`
             }
@@ -80,13 +80,13 @@ function Sidebar() {
             {({ isActive }) => (
               <>
                 <div className="flex items-center gap-3">
-                  <span className={isActive ? 'text-red-500' : 'text-slate-500'}>
+                  <span className={isActive ? 'text-violet-400' : 'text-slate-500'}>
                     {item.icon}
                   </span>
                   <span>{item.label}</span>
                 </div>
                 {isActive && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 shadow-sm" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-violet-400 shadow-sm" />
                 )}
               </>
             )}
@@ -111,7 +111,7 @@ function Sidebar() {
             </span>
           </div>
           <svg
-            className="w-8 h-4 text-red-400"
+            className="w-8 h-4 text-emerald-400"
             viewBox="0 0 32 16"
             fill="none"
             stroke="currentColor"
@@ -128,9 +128,9 @@ function Sidebar() {
             key={item.path}
             to={item.path}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-medium transition-all duration-150 ${
+              `flex items-center gap-3 px-3.5 py-3 rounded-full text-[13.5px] font-medium transition-all duration-150 ${
                 isActive
-                  ? 'bg-slate-100 text-slate-900 font-semibold border border-slate-200/80 shadow-sm'
+                  ? 'bg-[#382e4d] text-[#ebdeff] font-semibold'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
               }`
             }

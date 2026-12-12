@@ -156,7 +156,7 @@ async def _summarize_with_gemini(
     )
 
     candidate_models = [model]
-    for fallback in ("gemini-2.0-flash", "gemini-1.5-flash"):
+    for fallback in ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash"):
         if fallback not in candidate_models:
             candidate_models.append(fallback)
 
@@ -167,7 +167,7 @@ async def _summarize_with_gemini(
             try:
                 resp = await client.post(
                     endpoint,
-                    params={"key": api_key},
+                    headers={"x-goog-api-key": api_key},
                     json={
                         "contents": [{"parts": [{"text": prompt}]}],
                         "generationConfig": {
@@ -177,8 +177,8 @@ async def _summarize_with_gemini(
                         },
                     },
                 )
-                if resp.status_code == 404:
-                    last_err = f"Model {mdl} not found"
+                if resp.status_code in (404, 429, 503):
+                    last_err = f"Model {mdl} unavailable (HTTP {resp.status_code})"
                     continue
                 if resp.status_code in (401, 403):
                     return None, "Gemini API key was rejected — check your key in Settings or .env."

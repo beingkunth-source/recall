@@ -138,6 +138,7 @@ function backendExeCandidates(): { exe: string; cwd: string; args?: string[] }[]
   const resources = process.resourcesPath;
   const localResources = path.join(process.cwd(), 'resources', 'backend');
   const pairs = [
+    { exe: path.join(resources, 'backend', 'recall-server', 'recall-cards.exe'), cwd: path.join(resources, 'backend', 'recall-server') },
     // Packaged onedir distribution
     {
       exe: path.join(resources, 'backend', 'recall-server', serverName),
@@ -168,7 +169,7 @@ function backendExeCandidates(): { exe: string; cwd: string; args?: string[] }[]
   return pairs.filter((p) => fs.existsSync(p.exe));
 }
 
-export async function isBackendHealthy(timeoutMs = 150, port = activePort): Promise<boolean> {
+export async function isBackendHealthy(timeoutMs = 600, port = activePort): Promise<boolean> {
   return new Promise((resolve) => {
     try {
       const request = net.request({ method: 'GET', url: getHealthUrl(port) });
@@ -325,7 +326,9 @@ export function startBackendInBackground(): void {
         logLaunch(`Port ${DEFAULT_PORT} is unavailable; using fallback port ${port}`);
       }
       spawnBackend(port);
-      if (!(await waitForBackend(30000))) logLaunch("Backend readiness timed out");
+      void waitForBackend(30000).then((ready) => {
+        if (!ready) logLaunch('Backend readiness timed out');
+      });
       return port;
     } finally {
       starting = false;
@@ -340,7 +343,7 @@ export async function waitForBackend(maxMs = 8000): Promise<boolean> {
       restartAttempts = 0;
       return true;
     }
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, 350));
   }
   return false;
 }
@@ -370,3 +373,4 @@ process.on('SIGTERM', () => {
   stopBackend();
   process.exit(0);
 });
+

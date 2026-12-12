@@ -74,7 +74,20 @@ async function request<T>(
   if (window.recall?.api?.request) {
     const result = await window.recall.api.request(endpoint, options?.method || 'GET',
       typeof options?.body === 'string' ? options.body : undefined, timeoutMs);
-    if (result.status >= 400) throw new Error(result.text || `Backend returned ${result.status}`);
+    if (result.status >= 400) {
+      let msg = `Backend returned ${result.status}`;
+      if (result.text) {
+        try {
+          const parsed = JSON.parse(result.text) as { detail?: unknown; error?: unknown };
+          if (typeof parsed.detail === 'string') msg = parsed.detail;
+          else if (typeof parsed.error === 'string') msg = parsed.error;
+          else msg = result.text;
+        } catch {
+          msg = result.text;
+        }
+      }
+      throw new Error(msg);
+    }
     return (result.text ? JSON.parse(result.text) : undefined) as T;
   }
   const base = await getApiBase();

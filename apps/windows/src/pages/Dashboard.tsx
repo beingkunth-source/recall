@@ -79,12 +79,12 @@ function Dashboard() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold text-slate-900 tracking-tight">
-              Welcome to <span className="text-red-500 font-extrabold">Recall</span>
+              Your library
             </h1>
             <p className="text-xs font-medium text-slate-500 mt-1 max-w-xl">
-              Search text inside screenshots, PDFs, documents and notes — your full system, instantly.
+              Search your documents, screenshots and notes.
             </p>
-            <div className="w-12 h-1 bg-red-500 rounded-full mt-2.5" />
+
           </div>
 
           {/* Quick Search Shortcut Pill */}
@@ -95,11 +95,11 @@ function Dashboard() {
                 void window.recall.quickSearch.show();
               }
             }}
-            className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 flex items-center gap-2 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-all"
+            className="px-5 py-3 rounded-full bg-[#d0bcff] text-xs font-semibold text-[#291748] flex items-center gap-2 shadow-sm hover:bg-[#e5d8ff] transition-all"
             title="Press Ctrl+Space to search anywhere"
           >
-            <span>Ctrl + Space</span>
-            <SearchIcon size={13} className="text-slate-500" />
+            <span>Quick Search</span><kbd className="opacity-75">Ctrl + Space</kbd>
+            <SearchIcon size={16} />
           </button>
         </div>
 
@@ -173,8 +173,8 @@ function Dashboard() {
         {/* Quick Actions (Matching Image 1) */}
         <div>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xs font-bold text-slate-700 tracking-wide flex items-center gap-1.5">
-              <span className="text-red-500 font-bold">//</span> Quick Actions
+            <h2 className="text-base font-semibold text-slate-800 tracking-tight flex items-center gap-1.5">
+              Quick Actions
             </h2>
             <Sparkles size={16} className="text-slate-800" />
           </div>
@@ -210,8 +210,8 @@ function Dashboard() {
         {/* Recent Files (Matching Image 1) */}
         <div>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xs font-bold text-slate-700 tracking-wide flex items-center gap-1.5">
-              <span className="text-red-500 font-bold">//</span> Recent Files
+            <h2 className="text-base font-semibold text-slate-800 tracking-tight flex items-center gap-1.5">
+              Recent Files
             </h2>
             <button
               type="button"

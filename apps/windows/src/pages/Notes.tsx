@@ -19,7 +19,7 @@ function Notes() {
   const { busy, createNote } = useLibraryActions(refetch);
 
   return (
-    <div className="space-y-6 page-enter">
+    <div className="space-y-6 max-w-6xl mx-auto w-full page-enter">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight">Personal Notes</h1>

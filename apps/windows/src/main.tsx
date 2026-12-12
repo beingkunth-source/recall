@@ -5,6 +5,9 @@ import App from './App';
 import { ToastProvider } from './components/Toast';
 import './index.css';
 
+import { initializeTheme } from './components/Themes';
+
+initializeTheme();
 const rootElement = document.getElementById('root');
 
 if (!rootElement) {

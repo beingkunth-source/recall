@@ -1,3 +1,4 @@
+import AnswerText from '../components/AnswerText';
 import { useRef, useState } from 'react';
 import {
   Sparkles,
@@ -225,7 +226,9 @@ function AIChat() {
                 />
               )}
 
-              <div className="text-sm whitespace-pre-wrap leading-relaxed">{m.content}</div>
+              <div className="text-sm leading-relaxed">
+                {m.role === 'assistant' ? <AnswerText>{m.content}</AnswerText> : <div className="whitespace-pre-wrap">{m.content}</div>}
+              </div>
 
               {((m.meta?.local_sources && m.meta.local_sources.length > 0) ||
                 (m.meta?.web_sources && m.meta.web_sources.length > 0)) && (

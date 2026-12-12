@@ -1,3 +1,6 @@
+import { version } from '../../package.json';
+import Themes from '@/components/Themes';
+import { Paintbrush, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, useEffect } from 'react';
 const recallLogo = './recall-logo.png';
 import {
@@ -6,8 +9,7 @@ import {
   Cpu,
   Info,
   FolderOpen,
-  ToggleLeft,
-  ToggleRight,
+
   Keyboard,
   HardDrive,
   Plus,
@@ -46,9 +48,12 @@ function ToggleOption({ label, description, enabled, onToggle }: ToggleProps) {
       <button
         type="button"
         onClick={onToggle}
-        className="liquid-btn text-violet-600 hover:text-violet-700 transition-colors"
+        role="switch"
+        aria-label={label}
+        aria-checked={enabled}
+        className="pref-switch"
       >
-        {enabled ? <ToggleRight size={32} /> : <ToggleLeft size={32} className="text-slate-300" />}
+        <span />
       </button>
     </div>
   );
@@ -115,6 +120,9 @@ function Settings() {
           if (settings.ollamaEndpoint) setOllamaEndpoint(settings.ollamaEndpoint);
           if (settings.ollamaModel) setOllamaModel(settings.ollamaModel);
           if (settings.apiKey) setApiKey(settings.apiKey);
+          if (settings.apiModel && (settings.aiProvider === 'gemini' || settings.aiProvider === 'openai')) {
+            setAiStatusMessage(`Selected model: ${settings.apiModel}`);
+          }
           if (typeof settings.clipboardEnabled === 'boolean') setClipboardEnabled(settings.clipboardEnabled);
           if (typeof settings.clipboardCaptureImages === 'boolean') setClipboardCaptureImages(settings.clipboardCaptureImages);
           if (typeof settings.mcpEnabled === 'boolean') setMcpEnabled(settings.mcpEnabled);
@@ -154,9 +162,16 @@ function Settings() {
     setSavingAi(true);
     setAiStatusMessage(null);
     try {
-      const apiModel = aiProvider === 'gemini' || aiProvider === 'openai'
-        ? await discoverCloudModel(aiProvider, apiKey)
-        : '';
+      let apiModel = '';
+      if (aiProvider === 'gemini' || aiProvider === 'openai') {
+        try {
+          apiModel = await discoverCloudModel(aiProvider, apiKey);
+        } catch (probeErr) {
+          apiModel = aiProvider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini';
+          const reason = probeErr instanceof Error ? probeErr.message : 'Model check skipped';
+          setAiStatusMessage(`Saved with fallback model ${apiModel} (${reason})`);
+        }
+      }
       await window.recall?.settings?.update?.({
         aiProvider,
         ollamaEndpoint,
@@ -164,7 +179,7 @@ function Settings() {
         apiKey: apiKey.trim(),
         apiModel,
       });
-      if (apiModel) setAiStatusMessage(`Selected model: ${apiModel}`);
+      if (apiModel && !aiStatusMessage) setAiStatusMessage(`Selected model: ${apiModel}`);
       toast('AI settings saved successfully', 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not save AI settings', 'error');
@@ -276,27 +291,65 @@ function Settings() {
     }
   };
 
+  const [trail, setTrail] = useState(['Personalization']);
+  const [position, setPosition] = useState(0);
+  const [filter, setFilter] = useState('');
+  const page = trail[position];
+  useEffect(() => { document.querySelector('.preferences')?.scrollTo(0,0); }, [page]);
+  const tabs = [
+    { name: 'Personalization', icon: Paintbrush, color: '#ffb55a', tags: 'themes appearance colors' },
+    { name: 'General', icon: SettingsIcon, color: '#7bdcff', tags: 'login startup ocr' },
+    { name: 'Indexing', icon: HardDrive, color: '#48bcff', tags: 'local folders files scan' },
+    { name: 'Hotkeys', icon: Keyboard, color: '#adb8c7', tags: 'quick search shortcut accelerator' },
+    { name: 'AI assistant', icon: Bot, color: '#bb9aff', tags: 'api model' },
+    { name: 'Clipboard', icon: ClipboardIcon, color: '#5ae0bc', tags: 'history' },
+    { name: 'Agent access', icon: Network, color: '#65beff', tags: 'mcp server' },
+    { name: 'Storage', icon: Database, color: '#f6ad83', tags: 'database' },
+    { name: 'About', icon: Info, color: '#8dbcff', tags: 'recall version' },
+  ].filter(tab => (tab.name + ' ' + tab.tags).toLowerCase().includes(filter.trim().toLowerCase()));
+  function navigate(name: string) {
+    setFilter('');
+    if (name === page) return;
+    setTrail([...trail.slice(0, position + 1), name]);
+    setPosition(position + 1);
+  }
+  const personal = page === 'Personalization';
   return (
-    <div className="space-y-6 max-w-3xl page-enter pb-10">
-      <div>
-        <h1 className="font-display text-2xl font-bold text-slate-900 tracking-tight">Settings</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Configure indexing, shortcuts, and application preferences
-        </p>
-      </div>
-
+    <div className="pref-layout">
+      <aside className="pref-rail">
+        <div className="pref-history">
+          <button aria-label="Back" disabled={!position} onClick={() => setPosition(position - 1)}><ChevronLeft/></button>
+          <button aria-label="Forward" disabled={position === trail.length-1} onClick={() => setPosition(position + 1)}><ChevronRight/></button>
+        </div>
+        <input type="search" aria-label="Search settings" placeholder="Search settings" value={filter}
+          onChange={e => setFilter(e.target.value)} onKeyDown={e => {
+            if (e.key === 'Enter' && tabs.length) navigate(tabs[0].name);
+          }}/>
+        <nav aria-label="Settings sections">
+          {tabs.map(({ name, icon: Icon, color }) => (
+            <button key={name} type="button" aria-current={page === name ? 'page' : undefined}
+              onClick={() => navigate(name)}>
+              <Icon size={20} color={color}/>{name}
+            </button>
+          ))}
+          {!tabs.length && <small>No matching settings</small>}
+        </nav>
+      </aside>
+      <div className="pref-content">
+        <header><h1><span>{personal ? page : 'Settings'}</span><ChevronRight size={21}/>{personal ? 'Themes' : page}</h1></header>
+        {personal && <Themes/>}
       {/* General Settings */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+      <section hidden={page !== 'General'} className="pref-panel">
         <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center text-violet-600">
             <SettingsIcon size={16} />
           </div>
-          <h2 className="text-sm font-semibold text-slate-800">General</h2>
+          <h2 className="text-sm font-semibold text-slate-800">Startup and processing</h2>
         </div>
         <div className="px-6 divide-y divide-slate-100">
           <ToggleOption
             label="Launch at login"
-            description="Start Recall in the background when Windows signs in (opt-in)"
+            description="Start Recall in the background when Windows signs in"
             enabled={launchAtLogin}
             onToggle={() => void toggleLaunchAtLogin()}
           />
@@ -307,8 +360,8 @@ function Settings() {
             onToggle={() => setAutoProcess((prev) => !prev)}
           />
           <ToggleOption
-            label="OCR Processing"
-            description="Enable optical character recognition for images and screenshots"
+            label="Text recognition (OCR)"
+            description="Make text in images and screenshots searchable"
             enabled={ocrEnabled}
             onToggle={() => setOcrEnabled((prev) => !prev)}
           />
@@ -316,12 +369,12 @@ function Settings() {
       </section>
 
       {/* Quick Search Shortcut */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+      <section hidden={page !== 'Hotkeys'} className="pref-panel">
         <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600">
             <Keyboard size={16} />
           </div>
-          <h2 className="text-sm font-semibold text-slate-800">Quick Search Overlay</h2>
+          <h2 className="text-sm font-semibold text-slate-800">Quick Search</h2>
         </div>
         <div className="px-6 py-5 space-y-4">
           <p className="text-xs text-slate-500">
@@ -335,7 +388,7 @@ function Settings() {
               htmlFor="qs-shortcut"
               className="block text-xs font-semibold text-slate-600 mb-1.5 uppercase tracking-wide"
             >
-              Global accelerator
+              Keyboard shortcut
             </label>
             <div className="flex gap-2">
               <input
@@ -362,7 +415,7 @@ function Settings() {
       </section>
 
       {/* Local storage indexing */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+      <section hidden={page !== 'Indexing'} className="pref-panel">
         <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600">
             <HardDrive size={16} />
@@ -569,7 +622,7 @@ function Settings() {
       </section>
 
       {/* Processing */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+      <section hidden={page !== 'Indexing'} className="pref-panel">
         <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600">
             <Cpu size={16} />
@@ -599,7 +652,7 @@ function Settings() {
       </section>
 
       {/* AI Assistant Configuration */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+      <section hidden={page !== 'AI assistant'} className="pref-panel">
         <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600">
             <Bot size={16} />
@@ -721,7 +774,7 @@ function Settings() {
       </section>
 
       {/* Clipboard Manager */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+      <section hidden={page !== 'Clipboard'} className="pref-panel">
         <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center text-violet-600">
             <ClipboardIcon size={16} />
@@ -753,7 +806,7 @@ function Settings() {
       </section>
 
       {/* MCP Server (VectorDash Agent Access) */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+      <section hidden={page !== 'Agent access'} className="pref-panel">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600">
@@ -844,7 +897,7 @@ function Settings() {
       </section>
 
       {/* Storage and Database */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+      <section hidden={page !== 'Storage'} className="pref-panel">
         <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="w-8 h-8 rounded-lg bg-sky-100 flex items-center justify-center text-sky-600">
             <Database size={16} />
@@ -891,7 +944,7 @@ function Settings() {
       </section>
 
       {/* About */}
-      <section className="liquid-card rounded-2xl overflow-hidden border border-slate-200">
+      <section hidden={page !== 'About'} className="pref-panel">
         <div className="flex items-center gap-2.5 px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600">
             <Info size={16} />
@@ -913,7 +966,7 @@ function Settings() {
           </div>
           <div className="flex items-center justify-between pt-3">
             <span className="text-sm text-slate-700">Version</span>
-            <span className="text-xs text-slate-500 font-mono font-medium">0.1.0 (Desktop)</span>
+            <span className="text-xs text-slate-500 font-mono font-medium">{version} (Desktop)</span>
           </div>
           <div className="flex items-center justify-between pt-3">
             <span className="text-sm text-slate-700">Backend Status</span>
@@ -935,6 +988,7 @@ function Settings() {
           </div>
         </div>
       </section>
+      </div>
     </div>
   );
 }

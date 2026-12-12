@@ -50,17 +50,17 @@ def _default_root_candidates() -> list[str]:
 
 
 @router.get("/status")
-async def indexing_status():
+def indexing_status():
     return indexer.get_status()
 
 
 @router.get("/drives")
-async def list_drives():
+def list_drives():
     return {"drives": indexer.list_drives()}
 
 
 @router.get("/roots")
-async def list_roots():
+def list_roots():
     roots = indexer.list_roots()
     return {
         "roots": [
@@ -78,13 +78,13 @@ async def list_roots():
 
 
 @router.get("/default-roots")
-async def list_default_roots():
+def list_default_roots():
     """Return all folders that would be auto-indexed on a fresh install."""
     return {"roots": _default_root_candidates()}
 
 
 @router.post("/roots")
-async def add_root(body: AddRootRequest):
+def add_root(body: AddRootRequest):
     try:
         root = indexer.add_root(body.path)
     except ValueError as exc:
@@ -99,7 +99,7 @@ async def add_root(body: AddRootRequest):
 
 
 @router.post("/roots/seed-defaults")
-async def seed_default_roots():
+def seed_default_roots():
     """Add all standard user folders (Documents, Desktop, Downloads…) as index roots."""
     from backend.app.main import _seed_default_roots
     _seed_default_roots(indexer)
@@ -115,13 +115,13 @@ async def seed_default_roots():
 
 
 @router.delete("/roots/{root_id}")
-async def remove_root(root_id: str, delete_indexed: bool = False):
+def remove_root(root_id: str, delete_indexed: bool = False):
     indexer.remove_root(root_id, delete_indexed=delete_indexed)
     return {"ok": True}
 
 
 @router.get("/exclusions")
-async def list_exclusions():
+def list_exclusions():
     rows = indexer.list_exclusions()
     return {
         "exclusions": [
@@ -131,43 +131,43 @@ async def list_exclusions():
 
 
 @router.post("/exclusions")
-async def add_exclusion(body: AddExclusionRequest):
+def add_exclusion(body: AddExclusionRequest):
     row = indexer.add_exclusion(body.pattern, body.kind)
     return {"id": row.id, "pattern": row.pattern, "kind": row.kind}
 
 
 @router.delete("/exclusions/{exclusion_id}")
-async def remove_exclusion(exclusion_id: str):
+def remove_exclusion(exclusion_id: str):
     indexer.remove_exclusion(exclusion_id)
     return {"ok": True}
 
 
 @router.post("/start")
-async def start_indexing(full: bool = False):
+def start_indexing(full: bool = False):
     indexer.resume()
     indexer.start_scan(full=full)
     return {"ok": True, "status": indexer.get_status()["status"]}
 
 
 @router.post("/pause")
-async def pause_indexing():
+def pause_indexing():
     indexer.pause()
     return {"ok": True, "status": "paused"}
 
 
 @router.post("/resume")
-async def resume_indexing():
+def resume_indexing():
     indexer.resume()
     return {"ok": True, "status": indexer.get_status()["status"]}
 
 
 @router.post("/rebuild")
-async def rebuild_index():
+def rebuild_index():
     indexer.rebuild_index()
     return {"ok": True}
 
 
 @router.post("/clear")
-async def clear_index():
+def clear_index():
     indexer.clear_index()
     return {"ok": True}

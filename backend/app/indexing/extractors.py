@@ -89,8 +89,8 @@ def extract_xlsx(path: str) -> tuple[Optional[str], str]:
         for sheet in wb.worksheets:
             parts.append(f"# {sheet.title}")
             for row in sheet.iter_rows(values_only=True):
-                cells = [str(c) for c in row if c is not None and str(c).strip()]
-                if cells:
+                cells = [str(c) if c is not None else "" for c in row]
+                if any(cells):
                     parts.append("\t".join(cells))
         wb.close()
         return "\n".join(parts), "xlsx"

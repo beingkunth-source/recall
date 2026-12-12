@@ -25,7 +25,7 @@ router = APIRouter(prefix="/files", tags=["files"])
 
 
 @router.get("", response_model=FileListResponse)
-async def list_files(
+def list_files(
     file_type: Optional[str] = None,
     skip: int = 0,
     limit: int = 50,
@@ -71,7 +71,7 @@ async def create_file_record(
 
 
 @router.get("/{file_id}/preview")
-async def get_file_preview(
+def get_file_preview(
     file_id: str,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:

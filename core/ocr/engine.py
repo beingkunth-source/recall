@@ -5,8 +5,10 @@ Provides text extraction from images with confidence scoring
 and robust error handling.
 """
 
+import csv
 import logging
 import os
+import subprocess
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -27,7 +29,8 @@ class OCREngine:
 
     def __init__(self, tesseract_path: Optional[str] = None) -> None:
         self._tesseract_path = self._resolve_tesseract_path(tesseract_path)
-        self._configure_tesseract()
+        if not self._tesseract_path:
+            self._configure_tesseract()
 
     def _resolve_tesseract_path(self, explicit_path: Optional[str] = None) -> Optional[str]:
         """Resolve tesseract binary path from parameter, env var, or well-known locations."""
@@ -117,6 +120,36 @@ class OCREngine:
                 "success": False,
                 "error": f"File not found: {image_path}",
             }
+
+        if self._tesseract_path:
+            # Run native OCR outside the search process. TSV supplies both
+            # recognized words and confidence scores in a single pass.
+            try:
+                run = subprocess.run(
+                    [self._tesseract_path, os.path.abspath(image_path), "stdout",
+                     "-c", "tessedit_create_tsv=1"],
+                    capture_output=True, encoding="utf-8", errors="replace",
+                    timeout=60, check=True,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                lines = {}
+                scores = []
+                for row in csv.DictReader(run.stdout.splitlines(), delimiter="\t", quoting=csv.QUOTE_NONE):
+                    word = (row.get("text") or "").strip()
+                    if not word or row.get("level") != "5":
+                        continue
+                    key = tuple(row[k] for k in ("page_num", "block_num", "par_num", "line_num"))
+                    lines.setdefault(key, []).append(word)
+                    score = float(row["conf"])
+                    if score >= 0:
+                        scores.append(score)
+                return {
+                    "text": "\n".join(" ".join(words) for words in lines.values()),
+                    "confidence": round(sum(scores) / len(scores), 2) if scores else 0.0,
+                    "success": True, "error": None,
+                }
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                return {"text": "", "confidence": 0.0, "success": False, "error": str(exc)}
 
         try:
             from PIL import Image
