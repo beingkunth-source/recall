@@ -44,6 +44,14 @@ def _prepare_paths() -> Path:
 
 
 def main() -> None:
+    # Windows DLL initialization can stall thread creation when two indexers
+    # first load PyMuPDF/NumPy concurrently. Initialize before starting workers.
+    if os.name == "nt":
+        os.environ["OPENBLAS_NUM_THREADS"] = "1"
+        try:
+            import fitz
+        except ImportError:
+            pass
     data_dir = _prepare_paths()
     log_path = data_dir / "backend.log"
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import html
 import logging
 import re
@@ -48,7 +49,7 @@ def _has_chinese_text(text: str) -> bool:
 
 async def _fetch_bing_rss(query: str, limit: int = 8) -> dict[str, Any]:
     try:
-        async with httpx.AsyncClient(headers=_HEADERS, timeout=6.0, follow_redirects=True) as client:
+        async with asyncio.timeout(4), httpx.AsyncClient(headers=_HEADERS, timeout=3.0, follow_redirects=True) as client:
             resp = await client.get(
                 "https://www.bing.com/search",
                 params={"q": query, "format": "rss", "mkt": "en-IN", "setlang": "en"},
@@ -80,7 +81,7 @@ async def _fetch_bing_rss(query: str, limit: int = 8) -> dict[str, Any]:
                 "error": None,
             }
     except Exception as exc:
-        logger.warning("Web search failed for %r: %s", query, exc)
+        logger.warning("Web search failed: %s", type(exc).__name__)
         return {
             "results": [],
             "provider": "Bing Web Search",

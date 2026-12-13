@@ -1,6 +1,6 @@
 {
   "name": "recall",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Personal Digital Search Engine",
   "author": "Recall",
   "main": "dist-electron/main.js",

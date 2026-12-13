@@ -1,3 +1,4 @@
+import { parseWebFeed } from './web';
 import LocalCard, { type CardInfo } from './LocalCard';
 import AnswerText from '../AnswerText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -95,6 +96,7 @@ interface SmartPayload {
 }
 
 interface QuickSearchResponse {
+  rss?: string;
   results?: QuickHit[];
   total?: number;
   query?: string;
@@ -321,6 +323,7 @@ function QuickSearch() {
 
         if (id !== requestId.current || controller.signal.aborted) return;
 
+        if (data.rss) data.results = parseWebFeed(data.rss);
         lastFetchedQuery.current = `${mode}:${effectiveQuery}`;
         setRawHits((data.results || []) as QuickHit[]);
         setIntent(data.intent || previewIntent(effectiveQuery).intent);
@@ -331,7 +334,9 @@ function QuickSearch() {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         if (id !== requestId.current || controller.signal.aborted) return;
         lastFetchedQuery.current = '';
-        setError(err instanceof Error ? err.message : 'Search error');
+        setError(previewIntent(effectiveQuery).intent === 'WEB'
+          ? 'Web search unavailable. Check your connection or try again.'
+          : err instanceof Error ? err.message : 'Search error');
         setRawHits([]);
         setSmartPayload(null);
       } finally {
@@ -382,10 +387,17 @@ function QuickSearch() {
       return;
     }
 
+    if (toolMode === 'web' || instantPreview.intent === 'WEB') {
+      lastFetchedQuery.current = '';
+      setRawHits([]);
+      setSmartPayload(null);
+      setError(null);
+      setLoading(true);
+    }
     if (toolMode === 'web') {
       setIntent('WEB');
       setIntentQuery(q);
-      const t = window.setTimeout(() => void executeQuery(q, false, 'web'), 220);
+      const t = window.setTimeout(() => void executeQuery(q, false, 'web'), 150);
       return () => {
         window.clearTimeout(t);
         abortRef.current?.abort();
@@ -729,7 +741,7 @@ function QuickSearch() {
         : undefined;
       if (hit) {
         void openHit(hit);
-      } else if (query.trim()) {
+      } else if (query.trim() && !(loading && displayIntent === 'WEB')) {
         void executeQuery(query.trim(), true);
       }
     }
@@ -934,6 +946,7 @@ function QuickSearch() {
                     {aiMeta.local_sources.map((source, index) => (
                       <li key={`local-${index}`} title={source.local_path}>
                         File {index + 1} · {source.filename}
+                        {aiMeta.error && source.snippet && <p>{source.snippet.slice(0, 240)}</p>}
                       </li>
                     ))}
                     {aiMeta.web_sources.map((source, index) => (
@@ -977,6 +990,14 @@ function QuickSearch() {
                       : displayIntent === 'WEATHER'
                         ? `Checking weather${intentQuery ? ` for ${intentQuery}` : ''}…`
                         : 'Searching…'}
+                </div>
+              )}
+
+              {displayIntent === 'WEB' && intentQuery && !filteredHits.length && !smartPayload?.error && (
+                <div className="spotlight-msg">
+                  <button className="err-browser-btn" type="button" onClick={() => void openExternalUrl(
+                    'https://www.bing.com/search?q=' + encodeURIComponent(intentQuery.replace(/^(?:web|google)\s+/i, ''))
+                  )}>Open in browser <ExternalLink size={12}/></button>
                 </div>
               )}
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import re
 from html.parser import HTMLParser
 from typing import Optional
@@ -120,7 +121,16 @@ _pdf_extractor = None
 _ocr_engine = None
 
 
+_pdf_lock = threading.Lock()
+
+
 def extract_pdf(path: str) -> tuple[Optional[str], str]:
+    # PyMuPDF is shared across indexing workers.
+    with _pdf_lock:
+        return _extract_pdf_locked(path)
+
+
+def _extract_pdf_locked(path: str) -> tuple[Optional[str], str]:
     global _pdf_extractor
     try:
         if _pdf_extractor is None:

@@ -183,6 +183,7 @@ export async function isBackendHealthy(timeoutMs = 600, port = activePort): Prom
       }, timeoutMs);
       request.on('response', (response) => {
         clearTimeout(timer);
+        response.resume();
         resolve(!!response.statusCode && response.statusCode < 400);
       });
       request.on('error', () => {
@@ -229,6 +230,28 @@ function findBundledTesseract(): string | undefined {
   return candidates.find((c) => fs.existsSync(c));
 }
 
+// Only supervise the sidecar spawned by this app. A process can stay alive
+// with a blocked event loop, in which case the normal exit handler never runs.
+function supervise(proc: ChildProcess) {
+  let misses = 0;
+  let checking = false;
+  const timer = setInterval(async () => {
+    if (checking || child !== proc || !allowRestart) return;
+    checking = true;
+    const ok = await isBackendHealthy(2000);
+    checking = false;
+    if (child !== proc || !allowRestart) return;
+    if (ok) { misses = 0; restartAttempts = 0; return; }
+    if (++misses >= 3 && restartAttempts < 8) {
+      logLaunch('Backend unresponsive for three health checks. Restarting.');
+      proc.kill();
+    }
+  }, 12000);
+  timer.unref();
+  proc.once('exit', () => clearInterval(timer));
+  proc.once('error', () => clearInterval(timer));
+}
+
 function spawnBackend(port = activePort): void {
   if (child) return;
 
@@ -239,6 +262,7 @@ function spawnBackend(port = activePort): void {
     RECALL_PARENT_PIPE: '1',
     RECALL_HOST: '127.0.0.1',
     RECALL_PORT: String(port),
+    OPENBLAS_NUM_THREADS: '1',
   };
   if (tesseractPath) {
     extraEnv.TESSERACT_PATH = tesseractPath;
@@ -265,6 +289,7 @@ function spawnBackend(port = activePort): void {
       scheduleRestart(error.message);
     });
     child = proc;
+    supervise(proc);
     startedByUs = true;
     proc.on('exit', (code) => {
       logLaunch(`Backend exited with code ${code}`);
@@ -295,6 +320,7 @@ function spawnBackend(port = activePort): void {
       scheduleRestart(error.message);
     });
     child = proc;
+    supervise(proc);
     startedByUs = true;
     proc.on('exit', (code) => {
       logLaunch(`Python backend exited with code ${code}`);

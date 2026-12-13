@@ -1,3 +1,4 @@
+import { webFeed } from './web';
 import { app, clipboard, dialog, ipcMain, nativeImage, shell, net } from 'electron';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -147,8 +148,13 @@ export function registerQuickSearchIpc(options: {
     const controller = new AbortController();
     activeQueries.set(sender, controller);
     const remoteIntent = /^(web|google|news|weather|ai:|ask:)/i.test(q);
-    const timer = setTimeout(() => controller.abort(), remoteIntent ? 15000 : 5000);
+    const web = q.match(/^(?:web|google)\s+(.+)$/i);
+    const timer = setTimeout(() => controller.abort(), web ? 4000 : remoteIntent ? 15000 : 5000);
     try {
+      if (web) {
+        const term = web[1].trim();
+        return { intent: 'WEB', intent_query: term, rss: await webFeed(term, controller.signal) };
+      }
       // A freshly spawned sidecar can take a moment to bind its selected port.
       while (!controller.signal.aborted) {
         const base = await resolveBackendBaseUrl();

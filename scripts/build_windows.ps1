@@ -46,6 +46,7 @@ if ($Embedded) {
   --hidden-import httpcore `
   --hidden-import certifi `
   --hidden-import dotenv `
+  --collect-data pymupdf `
   --collect-data certifi `
   --collect-submodules backend `
   --collect-submodules core `

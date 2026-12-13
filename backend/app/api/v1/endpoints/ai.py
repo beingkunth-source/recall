@@ -129,6 +129,7 @@ async def ai_chat(
     req: AIChatRequest,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    deadline = asyncio.get_running_loop().time() + 24
     settings = _read_settings()
     provider = str(settings.get("aiProvider") or "ollama").lower()
     ollama_url = str(settings.get("ollamaEndpoint") or "http://127.0.0.1:11434").rstrip("/")
@@ -255,7 +256,7 @@ async def ai_chat(
         last_err = ""
         last_model = candidates[0]
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
+            async with asyncio.timeout_at(deadline), httpx.AsyncClient(timeout=20.0) as client:
                 for model_name in candidates:
                     last_model = model_name
                     endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{quote(model_name, safe='')}:generateContent"
@@ -297,6 +298,8 @@ async def ai_chat(
                         "web_sources": web_sources,
                         "error": None,
                     }
+        except (TimeoutError, httpx.TimeoutException):
+            last_err = "Gemini took too long. Check the sources below or retry."
         except Exception as exc:
             last_err = f"Failed to reach Gemini API: {exc}"
 
@@ -338,7 +341,7 @@ async def ai_chat(
         last_err = ""
         last_model = candidates[0]
         try:
-            async with httpx.AsyncClient(timeout=20.0) as client:
+            async with asyncio.timeout_at(deadline), httpx.AsyncClient(timeout=20.0) as client:
                 for model_name in candidates:
                     last_model = model_name
                     r = await client.post(
@@ -378,6 +381,8 @@ async def ai_chat(
                         "web_sources": web_sources,
                         "error": None,
                     }
+        except (TimeoutError, httpx.TimeoutException):
+            last_err = "OpenAI took too long. Check the sources below or retry."
         except Exception as exc:
             last_err = f"Failed to reach OpenAI API: {exc}"
 
@@ -406,8 +411,8 @@ async def ai_chat(
                 "error": None,
             }
 
-        if not local_sources and last_user_msg:
-            hits, _ = quick_search(db, last_user_msg, limit=5)
+        if use_local and not local_sources:
+            hits, _ = await run_in_threadpool(quick_search, db, last_user_msg, limit=5)
             for h in hits:
                 local_sources.append(
                     {
@@ -456,7 +461,7 @@ async def ai_chat(
         ollama_msgs.append(entry)
 
     try:
-        async with httpx.AsyncClient(timeout=25.0) as client:
+        async with asyncio.timeout_at(deadline), httpx.AsyncClient(timeout=25.0) as client:
             r = await client.post(
                 f"{ollama_url}/api/chat",
                 json={"model": ollama_model, "messages": ollama_msgs, "stream": False},
