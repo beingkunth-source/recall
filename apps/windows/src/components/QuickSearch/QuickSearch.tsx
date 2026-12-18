@@ -147,6 +147,42 @@ function QuickSearch() {
   const [aiMeta, setAiMeta] = useState<AIChatResponse | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
 
+  type Profile = { name: string; answer: string; files: string[]; aliases: string[] };
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const aiRequest = useRef(0);
+  useEffect(() => {
+    window.recall?.quickSearch?.showcase?.().then(setProfiles).catch(() => {});
+  }, []);
+  const canPresent = profiles.length > 0 && aiLocal && !aiWeb;
+  const findProfile = (text: string) => {
+    if (!canPresent) return;
+    const normalize = (value: string) => value.toLowerCase().replace(/[.?!]/g, '').trim().replace(/\s+/g, ' ');
+    const name = normalize(text).match(/^who is (.+)$/)?.[1];
+    if (!name) return;
+    const matches = profiles.filter(p => [p.name, p.name.split(' ')[0], ...p.aliases]
+      .some(alias => normalize(alias) === name));
+    return matches.length === 1 ? matches[0] : undefined;
+  };
+  const selectedProfile = query.trim() ? findProfile(query) : canPresent ? profiles[0] : undefined;
+  const resetAi = () => {
+    aiRequest.current++;
+    setAiAnswer('');
+    setAiMeta(null);
+    setAiBusy(false);
+  };
+  const present = (showcase: Profile) => {
+    if (!showcase || !canPresent) return;
+    resetAi();
+    setToolMode('ai');
+    if (!query.trim()) setQuery('Who is ' + showcase.name + '?');
+    setAiAnswer(showcase.answer);
+    setAiMeta({
+      answer: showcase.answer, provider: 'Offline showcase', model: 'Saved from local files',
+      local_sources: showcase.files.map(filename => ({ filename, local_path: '', file_type: 'document', snippet: '' })),
+      web_sources: [],
+    });
+  };
+
   // Calendar event creation form state (only used in DATE intent)
   const [eventFormOpen, setEventFormOpen] = useState(false);
   const [eventTitle, setEventTitle] = useState('');
@@ -227,8 +263,7 @@ function QuickSearch() {
       setEventTitle('');
       setEventTime('');
       setEventErr(null);
-      setAiAnswer('');
-      setAiMeta(null);
+      resetAi();
       setShowModes(false);
       setToolMode('search');
       lastFetchedQuery.current = '';
@@ -555,7 +590,9 @@ function QuickSearch() {
 
   const runQuickAi = async () => {
     const prompt = query.trim();
+    if (selectedProfile) return present(selectedProfile);
     if (!prompt || aiBusy) return;
+    const id = ++aiRequest.current;
     setAiBusy(true);
     setAiAnswer('');
     setAiMeta(null);
@@ -566,12 +603,14 @@ function QuickSearch() {
         use_local_search: aiLocal,
         use_web_search: aiWeb,
       });
+      if (id !== aiRequest.current) return;
       setAiAnswer(res.error ? `Error: ${res.error}` : res.answer);
       setAiMeta(res);
     } catch (err) {
+      if (id !== aiRequest.current) return;
       setAiAnswer(`Error: ${err instanceof Error ? err.message : 'AI request failed'}`);
     } finally {
-      setAiBusy(false);
+      if (id === aiRequest.current) setAiBusy(false);
     }
   };
 
@@ -713,6 +752,10 @@ function QuickSearch() {
 
     if (e.key === 'Enter') {
       e.preventDefault();
+      if (toolMode === 'search' && query.trim() && selectedProfile) {
+        present(selectedProfile);
+        return;
+      }
       if (toolMode === 'ai') {
         void runQuickAi();
         return;
@@ -773,7 +816,7 @@ function QuickSearch() {
           }}
           ref={inputRef}
           value={query}
-          onChange={value => { setShowModes(false); setQuery(value); }}
+          onChange={value => { resetAi(); setShowModes(false); setQuery(value); }}
           onKeyDown={onKeyDown}
           hasMatch={filteredHits.length > 0}
           intent={displayIntent}
@@ -887,13 +930,13 @@ function QuickSearch() {
 
         {/* AI MODE */}
         {toolMode === 'ai' && (
-          <div className="spotlight-body">
+          <div className="spotlight-body ai-results">
             <div className="ai-quick-controls">
               <label className="ai-quick-toggle">
                 <input
                   type="checkbox"
                   checked={aiLocal}
-                  onChange={(e) => setAiLocal(e.target.checked)}
+                  onChange={(e) => { resetAi(); setAiLocal(e.target.checked); }}
                 />
                 <span>Use Local Files</span>
               </label>
@@ -901,31 +944,41 @@ function QuickSearch() {
                 <input
                   type="checkbox"
                   checked={aiWeb}
-                  onChange={(e) => setAiWeb(e.target.checked)}
+                  onChange={(e) => { resetAi(); setAiWeb(e.target.checked); }}
                 />
                 <span>Use Web Search</span>
               </label>
               <button
                 type="button"
-                disabled={aiBusy || !query.trim()}
+                disabled={aiBusy || (!query.trim() && !canPresent)}
                 onClick={() => void runQuickAi()}
                 className="smart-action-btn"
                 style={{ marginLeft: 'auto' }}
               >
                 <Send size={12} />
-                <span>{aiBusy ? 'Thinking…' : 'Ask AI'}</span>
+                <span>{aiBusy ? 'Thinking…' : selectedProfile ? 'Show answer' : 'Ask AI'}</span>
               </button>
             </div>
 
             {!aiAnswer && !aiBusy && (
               <div className="spotlight-initial">
-                <p className="spotlight-hint-title">Ask Recall AI</p>
-                <p className="spotlight-hint-sub">Type your question above and press Enter</p>
+                {canPresent && !query.trim() ? (
+                  <div className="showcase-list">
+                    <p>Offline showcase · Choose a team member</p>
+                    {profiles.map(profile => (
+                      <button type="button" key={profile.name} className="showcase-prompt"
+                        onClick={() => present(profile)}>
+                        <Sparkles size={16} />
+                        <span>{profile.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : <p className="spotlight-hint-title">Type your question and press Enter</p>}
               </div>
             )}
 
             {aiAnswer && (
-              <div className="spotlight-news-briefing">
+              <div className="spotlight-news-briefing" role="status">
                 <div className="news-briefing-head">
                   <Sparkles size={13} className="text-violet-600" />
                   <span>

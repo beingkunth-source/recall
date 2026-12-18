@@ -86,6 +86,28 @@ export function registerQuickSearchIpc(options: {
   if (registered) return;
   registered = true;
 
+  // Optional per-user presentation snapshot. Never bundled or sent to the AI provider.
+  ipcMain.handle('quick-search:showcase', async () => {
+    try {
+      const file = path.join(app.getPath('userData'), 'showcase.json');
+      if ((await fs.promises.stat(file)).size > 65536) return [];
+      const data = JSON.parse(await fs.promises.readFile(file, 'utf8'));
+      // Earlier installations store a single profile.
+      const profiles = Array.isArray(data) ? data : [data];
+      const validName = (n: unknown) => typeof n === 'string' && /^[\p{L} .'-]{2,80}$/u.test(n.trim());
+      return profiles.slice(0, 16).flatMap(profile => {
+        const { name, answer, files, aliases = [] } = profile ?? {};
+        if (!validName(name) || typeof answer !== 'string' || !answer.trim() ||
+            !Array.isArray(aliases) || !aliases.every(validName) ||
+            !Array.isArray(files) || files.length > 10 ||
+            !files.every(f => typeof f === 'string' && f === path.basename(f))) return [];
+        return [{ name: name.trim(), answer, files, aliases }];
+      });
+    } catch {
+      return [];
+    }
+  });
+
   let currentSummary: AbortController | undefined;
   ipcMain.handle('quick-search:summarize', async (_event, term: unknown, passage: unknown, useApi: unknown) => {
     currentSummary?.abort();

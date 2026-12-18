@@ -1031,3 +1031,31 @@ button.spotlight-smart-card:hover {
 .mode-logo img { border-radius: 8px; object-fit: contain; }
 .mode-logo[aria-expanded=true] { box-shadow: 0 0 0 2px var(--accent); }
 
+
+.spotlight-card .intent-news, .ai-results .news-briefing-head {
+  color: color-mix(in srgb, var(--accent) 45%, white);
+}
+.ai-results .spotlight-news-briefing {
+  background: var(--panel);
+  border-color: var(--edge);
+  padding: 15px 17px;
+}
+.ai-results .answer-text { font-size: 14px; line-height: 1.5; }
+.ai-results .answer-sources { padding-top: 9px; border-color: var(--edge); color: #c7ccd6; }
+.showcase-prompt {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 15px;
+  font-size: 16px;
+  color: white;
+}
+.showcase-prompt:hover { background: var(--chosen); }
+.showcase-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 8px; }
+.showcase-list p { grid-column: 1 / -1; text-align: left; color: #c7ccd6; font-size: 13px; margin-bottom: 4px; }
+.showcase-prompt { text-align: left; font-size: 14px; }
+.showcase-prompt svg { color: var(--accent); flex-shrink: 0; }

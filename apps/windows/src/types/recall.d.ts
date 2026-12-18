@@ -62,6 +62,7 @@ declare global {
         getFileInfo: (filePath: string) => Promise<RecallPickedFile | null>;
       };
       quickSearch: {
+        showcase: () => Promise<Array<{ name: string; answer: string; files: string[]; aliases: string[] }>>;
         summarize: (term: string, passage: string, useApi?: boolean) => Promise<string | null>;
         query: (q: string) => Promise<unknown>;
         open: (filePath: string) => Promise<{ ok: boolean; error?: string }>;

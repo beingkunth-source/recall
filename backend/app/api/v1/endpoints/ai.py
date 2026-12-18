@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from backend.app.database.connection import get_db
+from backend.app.services.roster import roster_answer
 from backend.app.services.mcp_server import mcp_manager
 from backend.app.services.search_service import RankedHit, quick_search
 from backend.app.services.smart_search.web_provider import search_web
@@ -154,6 +155,10 @@ async def ai_chat(
 
     use_local = bool(req.use_local_search and last_user_msg)
     use_web = bool(req.use_web_search and last_user_msg)
+    if use_local and not use_web and len(req.messages) == 1 and not req.messages[0].image_b64:
+        local = await run_in_threadpool(roster_answer, db, last_user_msg)
+        if local:
+            return local
     hits = []
     web_res = {}
     if use_local and use_web:
@@ -231,6 +236,7 @@ async def ai_chat(
         candidates = _ordered_candidates(
             api_model,
             (
+                "gemini-flash-lite-latest",
                 "gemini-2.5-flash",
                 "gemini-flash-latest",
                 "gemini-2.5-flash-lite",
@@ -257,10 +263,18 @@ async def ai_chat(
         last_model = candidates[0]
         try:
             async with asyncio.timeout_at(deadline), httpx.AsyncClient(timeout=20.0) as client:
-                for model_name in candidates:
+                for attempt, model_name in enumerate(candidates):
                     last_model = model_name
                     endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{quote(model_name, safe='')}:generateContent"
-                    r = await client.post(endpoint, headers={"x-goog-api-key": api_key}, json={"contents": contents})
+                    try:
+                        # Reserve time for a second Gemini model if the first stalls.
+                        budget = 5 if req.response_length == "brief" and not attempt and len(req.messages) == 1 and not req.messages[0].image_b64 else 15
+                        async with asyncio.timeout(budget):
+                            r = await client.post(endpoint, headers={"x-goog-api-key": api_key}, json={"contents": contents})
+                    except (TimeoutError, httpx.TimeoutException):
+                        if attempt == 0:
+                            continue
+                        raise
                     if r.status_code in (401, 403):
                         return {
                             "answer": "",

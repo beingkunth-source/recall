@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('recall', {
       ipcRenderer.invoke('fs:getFileInfo', filePath),
   },
   quickSearch: {
+    showcase: () => ipcRenderer.invoke('quick-search:showcase'),
     summarize: (term: string, passage: string, useApi = false): Promise<string | null> =>
       ipcRenderer.invoke('quick-search:summarize', term, passage, useApi),
     query: (q: string): Promise<unknown> => ipcRenderer.invoke('quick-search:query', q),
