@@ -213,3 +213,7 @@ python scripts/test_api_direct.py
 - **Database Safety**:
   - SQLite WAL (Write-Ahead Logging) mode enabled for high-performance concurrent readers.
   - Foreign key constraints enforced (`PRAGMA foreign_keys=ON`).
+
+## Contributers
+- ### Kunth Jain
+- ### Kartik Sharma
